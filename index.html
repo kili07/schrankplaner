@@ -282,7 +282,7 @@ svg text{font-family:var(--font)}
    Fotos sind unveränderlich: Ein neues Foto bekommt eine neue ID. Nur so
    bleiben Rückgängig und Zusammenführen ohne Sonderfälle richtig.        */
 const KEY = 'pax-planer';
-const APP_VERSION = '1.1'; // steht in den Einstellungen, damit am Handy prüfbar ist, welche Fassung läuft
+const APP_VERSION = '1.2'; // steht in den Einstellungen, damit am Handy prüfbar ist, welche Fassung läuft
 
 /* Bestand der Einbauteile: fest. Pro Layout ändert sich nur die Position. */
 const PARTS = [
@@ -329,9 +329,12 @@ const START_CATS = [
   ['pullover-gefaltet', 'Pullover gefaltet', 'fold', 'fold', 'normal', 5, 75, 30, 6, 36, 8],
   ['sportshirts', 'Sportshirts', 'sport', 'fold', 'normal', 3, 75, 25, 1.5, 24, 2],
   ['sporthosen', 'Sporthosen', 'sport', 'fold', 'normal', 3, 60, 25, 2, 24, 3],
+  ['badehosen', 'Badehosen', 'sport', 'drawer', 'normal', 2, 45, 20, 1.5, 18, 1.5],
   ['lange-unterwaesche', 'Lange Unterwäsche', 'sport', 'fold', 'normal', 2, 90, 25, 2, 24, 2],
   ['sportjacken', 'Sportjacken', 'sport', 'fold', 'normal', 5, 75, 30, 5, 30, 7],
   ['sportsocken', 'Sportsocken', 'sport', 'drawer', 'normal', 2, 30, 12, 4, 16, 1],
+  ['radtaschen', 'Radtaschen', 'sport', 'fold', 'rare', 18, 45, 35, 17, 34, 40],
+  ['schlafsack', 'Schlafsack', 'sport', 'fold', 'rare', 15, 200, 40, 22, 22, 30],
   ['sport-sonstiges', 'Sonstiges', 'sport', 'fold', 'normal', 4, 60, 25, 4, 24, 3],
   ['unterwaesche', 'Unterwäsche', 'small', 'drawer', 'often', 2, 35, 15, 1.5, 15, 1],
   ['socken', 'Socken', 'small', 'drawer', 'often', 2, 30, 12, 4, 16, 1],
@@ -340,8 +343,8 @@ const START_CATS = [
 ];
 /* Später dazugekommene Kategorien: [ab Version, ID, steht hinter]. Ältere Stände
    bekommen sie einmal nachgetragen. Danach gelöscht bleibt gelöscht. */
-const VERSION = 2;
-const NEW_CATS = [[2, 'sakkos', 'jacken'], [2, 'lange-unterwaesche', 'sporthosen']];
+const VERSION = 3;
+const NEW_CATS = [[2, 'sakkos', 'jacken'], [2, 'lange-unterwaesche', 'sporthosen'], [3, 'radtaschen', 'sportsocken'], [3, 'schlafsack', 'radtaschen'], [3, 'badehosen', 'sporthosen']];
 const makeCat = (a) => ({
   id: a[0], name: a[1],
   group: a[2],                            // hang | fold | sport | small: bestimmt Farbe und Überschrift
@@ -833,13 +836,17 @@ function autoAssign(all, L) {
     g(open.filter((i) => rare || i.rare), rare ? rest : 0, true);
   }
   const addRest = (g, z, n) => { const m = L.rest[g.cat.id] || (L.rest[g.cat.id] = {}); m[z.id] = (m[z.id] || 0) + n; if (!m[z.id]) delete m[z.id]; };
+  /* Was dicker ist als die Schublade hoch, passt dort nicht hinein (Schlafsack, Radtasche). */
+  const bulky = (g, z) => z.kind === 'drawer' && g.cat.foldH > z.h;
   const fill = (g, z) => {
+    if (bulky(g, z)) return;
     while (g.items.length) { L.items[g.items[0]] = z.id; if (!ok(z)) { delete L.items[g.items[0]]; return; } g.items.shift(); }
     let lo = 0, hi = g.rest;
     while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); addRest(g, z, mid); const good = ok(z); addRest(g, z, -mid); if (good) lo = mid; else hi = mid - 1; }
     if (lo) { addRest(g, z, lo); g.rest -= lo; }
   };
   const whole = (g, z) => {
+    if (bulky(g, z)) return false;
     g.items.forEach((i) => { L.items[i] = z.id; }); if (g.rest) addRest(g, z, g.rest);
     if (ok(z)) { g.items = []; g.rest = 0; return true; }
     g.items.forEach((i) => { delete L.items[i]; }); if (g.rest) addRest(g, z, -g.rest);
@@ -889,7 +896,8 @@ function autoAssign(all, L) {
   /* 5. Selten Genutztes: über die Greifhöhe, sonst weit weg von der besten Höhe */
   groups.filter((g) => g.rare && g.cat.pref !== 'hang').forEach((g) => {
     const flat = Z.filter((z) => z.kind === 'shelf' || z.kind === 'floor' || z.kind === 'drawer');
-    put(g, [...flat.filter(high), ...flat.filter((z) => !high(z)).sort(far), ...(g.cat.pref === 'tray' ? comps : [])]);
+    const late = (z) => (g.cat.pref === 'fold' && z.kind === 'drawer' ? 1 : 0); /* Gefaltetes erst auf Böden */
+    put(g, [...flat.filter(high), ...flat.filter((z) => !high(z)).sort((a, c) => late(a) - late(c) || far(a, c)), ...(g.cat.pref === 'tray' ? comps : [])]);
   });
   return { open: groups.reduce((a, g) => a + left(g), 0), noHigh: groups.some((g) => g.rare) && !Z.some((z) => z.kind === 'shelf' && high(z)) };
 }
