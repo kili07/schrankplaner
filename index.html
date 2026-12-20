@@ -212,6 +212,8 @@ svg text{font-family:var(--font)}
 .switch[aria-checked="true"] i{background:var(--accent)} .switch[aria-checked="true"] i::after{left:21px}
 
 .toast{position:fixed;left:12px;right:12px;top:106px;z-index:70;margin:0 auto;max-width:460px;background:var(--text);color:var(--bg);border-radius:var(--r);padding:4px 6px 4px 14px;min-height:48px;display:flex;align-items:center;gap:8px;font-size:14px}
+.t-acts{display:flex;gap:4px 12px;margin-left:auto;white-space:nowrap}
+.toast:has([data-act=autoRun]){flex-wrap:wrap;gap:0 8px} .toast:has([data-act=autoRun]) .grow{flex:1 1 100%;padding-bottom:0}
 .modal .toast{top:4px} .toast .grow{padding:6px 0}
 .toast button{border:0;background:none;color:inherit;text-decoration:underline;min-height:44px;font-weight:600}
 
@@ -291,7 +293,7 @@ svg text{font-family:var(--font)}
    Fotos sind unveränderlich: Ein neues Foto bekommt eine neue ID. Nur so
    bleiben Rückgängig und Zusammenführen ohne Sonderfälle richtig.        */
 const KEY = 'pax-planer';
-const APP_VERSION = '1.5'; // steht in den Einstellungen, damit am Handy prüfbar ist, welche Fassung läuft
+const APP_VERSION = '1.6'; // steht in den Einstellungen, damit am Handy prüfbar ist, welche Fassung läuft
 
 /* Bestand der Einbauteile: fest. Pro Layout ändert sich nur die Position. */
 const PARTS = [
@@ -845,12 +847,68 @@ function costOf(L) {
   }
   return c;
 }
+/* ── Immer neue Vorschläge ──
+   Der erste ist der rechnerisch beste. Jeder weitere würfelt leicht: andere Reihenfolge der
+   Kategorien, andere Vorlieben für Fächer, andere der schon durchgerechneten Bodenhöhen. Alle
+   Regeln gelten weiter. Gerechnet wird stets vom Stand vor dem ersten Vorschlag aus. */
+let seed = 0, pool = null;
+const jit = (id, amp) => { if (!seed) return 0; let h = seed; for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); h ^= h >>> 13; return ((h >>> 0) / 2147483648 - 1) * amp; };
+const rate = (l) => { const c = costOf(l); if (pool) pool.push({ c, pos: { ...l.pos } }); return c; };
+const autoLog = new Map();                // Layout-ID → { sig, base, outs, pool, limit, shown }
+const autoSig = () => JSON.stringify([S.items.map((i) => [i.id, i.cat, i.rare]), S.categories, S.settings, S.ui.spare, S.ui.move]);
+const autoFull = (L) => JSON.stringify([L.pos, L.items, L.rest]);
+const autoBase = (L) => { const g = autoLog.get(L.id); return g && g.outs.has(JSON.stringify(L.pos)) ? g.base : L.pos; };
+const isSuggested = (L) => { const g = autoLog.get(L.id); return !!g && g.shown.some((x) => x.full === autoFull(L)); };
+/* Wie viele Teile liegen in zwei Vorschlägen woanders? */
+function spreadOf(L) {
+  const o = {}, add = (c, z, n) => { o[c + '|' + z] = (o[c + '|' + z] || 0) + n; };
+  for (const i of S.items) if (L.items[i.id]) add(i.cat, L.items[i.id], 1);
+  for (const [c, m] of Object.entries(L.rest)) for (const [z, n] of Object.entries(m)) add(c, z, n);
+  return o;
+}
+const spreadDiff = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].reduce((n, k) => n + Math.abs((a[k] || 0) - (b[k] || 0)), 0) / 2;
+function planNext() {
+  const L = cur(), old = autoLog.get(L.id), base = { ...autoBase(L) }, sig = autoSig(), clean = JSON.parse(JSON.stringify({ ...L, pos: base, items: {}, rest: {}, fit: {} }));
+  const openW = (l) => S.categories.reduce((n, k) => n + (S.items.filter((i) => i.cat === k.id && !l.items[i.id]).length + restOpen(l, k)) * (k.pref === 'hang' ? 3 : 1), 0);
+  const changed = (pos) => PARTS.filter((p) => pos[p.id] !== base[p.id]);
+  let g = old && old.sig === sig && JSON.stringify(old.base) === JSON.stringify(base) ? old : null, hit = null, again = false;
+  mute = true;
+  try {
+    if (g) {
+      const total = S.items.length + S.categories.reduce((a, c) => a + c.rest, 0), need = Math.max(3, total * 0.06), ends = performance.now() + 1500, cands = [];
+      for (let i = 0; i < 160 && (i < 30 || performance.now() < ends); i++) {
+        const t = JSON.parse(JSON.stringify(clean)); t.pos = { ...g.pool[Math.floor(Math.random() ** 2 * g.pool.length)].pos };
+        seed = 1 + Math.floor(Math.random() * 2e9); const r = autoAssign(true, t); seed = 0;
+        if (infosOf(t).some((x) => x.bad)) continue;
+        const sp = spreadOf(t); cands.push({ t, r, sp, open: openW(t), c: costOf(t) + 300 * changed(t.pos).length, diff: Math.min(...g.shown.map((x) => spreadDiff(x.sp, sp))) });
+      }
+      const pick = (f) => cands.filter(f).sort((a, b) => a.c - b.c)[0];
+      hit = pick((x) => x.open <= g.limit + 1 && x.diff >= need) || pick((x) => x.open <= g.limit + 3 && x.diff >= need) || pick((x) => x.open <= g.limit + 3 && x.diff >= 1);
+      if (!hit) { again = true; g = null; }
+    }
+    if (!hit) {
+      pool = []; Object.assign(L, JSON.parse(JSON.stringify(clean)));
+      const r = planAuto(true, S.ui.spare, S.ui.move), seen = new Set(), t = L;
+      pool.sort((a, b) => a.c - b.c);
+      g = { sig, base, outs: new Set([JSON.stringify(base)]), shown: [], limit: openW(t), pool: pool.filter((x) => { const k = JSON.stringify(x.pos); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 150) };
+      autoLog.set(L.id, g); hit = { t, r, sp: spreadOf(t) };
+    }
+  } finally { mute = false; seed = 0; pool = null; }
+  for (const k of ['pos', 'items', 'rest', 'fit']) L[k] = hit.t[k];
+  g.outs.add(JSON.stringify(L.pos)); g.shown.push({ sp: hit.sp, full: autoFull(L) });
+  const ch = changed(L.pos), tops = new Set(zonesOf(L).filter((z) => z.top).map((z) => z.id));
+  return {
+    open: hit.r.open, noHigh: hit.r.noHigh, n: g.shown.length, again, unused: g.shown.length > 1 ? [] : hit.r.unused,
+    added: ch.filter((p) => base[p.id] == null).map((p) => `${p.name} bei ${f1(L.pos[p.id])} cm${tops.has(p.id) ? ' als oberstes Fach' : ''}`),
+    moved: ch.filter((p) => base[p.id] != null).map((p) => `${p.name} auf ${f1(L.pos[p.id])} cm`),
+  };
+}
 /* Vorschlag mit ausgebauten Einlegeböden: jede sinnvolle Höhe durchrechnen und
    den Boden nur einbauen, wenn die Verteilung dadurch deutlich besser wird. */
 function planAuto(all, spare, move) {
   const L = cur(), copy = (l) => JSON.parse(JSON.stringify(l)), added = [], unused = [], maybe = [];
   const start = copy(L);
-  let best = copy(start), res = autoAssign(all, best), cost = costOf(best);
+  let best = copy(start), res = autoAssign(all, best), cost = rate(best);
   /* Mützen und Kappen gehören über die Stange. Fehlt dort ein Boden, kommt ein ausgebauter
      ganz nach oben und die Stange rückt so wenig wie möglich tiefer. */
   const bad = (l) => infosOf(l).filter((i) => i.bad).length;
@@ -863,12 +921,13 @@ function planAuto(all, spare, move) {
         const t = copy(start); t.pos[rail.id] = null; if (!isFree(t, p.id, y)) continue; t.pos[p.id] = y;
         let q = k; while (q > 0 && !isFree(t, rail.id, r2(q * hole))) q--;
         if (!isFree(t, rail.id, r2(q * hole))) continue; t.pos[rail.id] = r2(q * hole);
-        const pos = { ...t.pos }, r = autoAssign(all, t), c = costOf(t);
+        const pos = { ...t.pos }, r = autoAssign(all, t), c = rate(t);
         if (!hit || c < hit.c - EPS) hit = { t, r, c, pos, parts: [[p.id, ' als oberstes Fach'], [rail.id, '']] };
       }
     }
     if (hit && bad(hit.t) <= bad(best)) { best = hit.t; res = hit.r; cost = hit.c; start.pos = hit.pos; added.push(...hit.parts); }
   }
+  const without = { t: best, r: res, c: cost, n: added.length };
   for (const p of spare ? PARTS.filter((x) => x.type === 'shelf' && start.pos[x.id] == null) : []) {
     let hit = null;
     for (let k = 0; k * S.settings.cab.hole <= S.settings.cab.innerH; k++) {
@@ -877,7 +936,7 @@ function planAuto(all, spare, move) {
       const zs = zonesOf(t).filter((z) => z.cab === p.cab), me = zs.findIndex((z) => z.id === p.id), under = zs[me + 1];
       /* Unter 15 cm lichter Höhe lohnt sich ein Boden nicht. */
       if (zs[me].clear < 15 || (under && under.clear !== undefined && under.clear < 15)) continue;
-      const r = autoAssign(all, t), c = costOf(t);
+      const r = autoAssign(all, t), c = rate(t);
       if (!hit || c < hit.c - EPS) hit = { t, r, c, y };
     }
     if (hit && hit.c < cost - 100) { best = hit.t; res = hit.r; cost = hit.c; start.pos[p.id] = hit.y; added.push([p.id, '']); } else { unused.push(p.name); if (hit) maybe.push({ ...hit, p }); }
@@ -888,6 +947,11 @@ function planAuto(all, spare, move) {
     mute = true;
     try {
       const r = go(best, cost); if (r) { best = r.t; res = r.r; cost = r.c; }
+      /* Geht es mit verstellten Böden auch ohne den zusätzlichen fast so gut, bleibt er draußen. */
+      if (added.length > without.n) {
+        const q = go(without.t, without.c) || without;
+        if (cost > q.c - 1000) { best = q.t; res = q.r; cost = q.c; unused.push(...added.splice(without.n).map((a) => PART[a[0]].name)); }
+      }
       /* Ein ausgebauter Boden, der allein nichts brachte, kann sich lohnen, wenn die anderen mitrücken. */
       for (const m of maybe) {
         const q = go(m.t, m.c) || m; if (q.c > cost - 1000) continue;
@@ -910,7 +974,7 @@ function tune(from, cost, assign) {
     const key = JSON.stringify(pos); if (seen.has(key)) return null; seen.add(key);
     const t = { ...JSON.parse(JSON.stringify(from)), pos };
     if (PARTS.some((p) => p.cab === cab && pos[p.id] != null && !isFree(t, p.id, pos[p.id])) || !roomy(t, cab)) return null;
-    const r = assign(t); return { t, r, c: costOf(t) };
+    const r = assign(t); return { t, r, c: rate(t) };
   };
   for (let round = 0, better = true; better && round < 5; round++) {
     let hit = best;
@@ -937,7 +1001,7 @@ function autoAssign(all, L) {
   const Z = zonesOf(L).filter((z) => !z.keep && (z.kind !== 'floor' || z.clear >= 8));
   Z.forEach((z) => { if (z.kind === 'shelf' || z.kind === 'floor') L.fit[z.id] = true; });
   const high = isHigh, off = offPrime;
-  const near = (a, c) => off(a) - off(c), far = (a, c) => off(c) - off(a);
+  const pull = (z) => off(z) + jit(z.id, 20), near = (a, c) => pull(a) - pull(c), far = (a, c) => pull(c) - pull(a);
   const fine = (z) => !zoneInfo(L, z).warns.some((w) => w.level === 'warn' || w.code === 'touch');
   /* Längeres auf der Stange nimmt dem Boden darunter Höhe, also beide prüfen. */
   const ok = (z) => fine(z) && (z.kind !== 'rail' || Z.filter((x) => x.rail === z.id).every(fine));
@@ -973,13 +1037,13 @@ function autoAssign(all, L) {
   const rails = Z.filter((z) => z.kind === 'rail'), low = Z.filter((z) => !high(z));
   const shelves = low.filter((z) => z.kind === 'shelf').sort(near), drawers = low.filter((z) => z.kind === 'drawer').sort(near);
   const comps = low.filter((z) => z.kind === 'comp'), floors = low.filter((z) => z.kind === 'floor');
-  const rank = { often: 0, normal: 1, rare: 2 }, byUse = (a, c) => rank[a.cat.use] - rank[c.cat.use];
+  const rank = { often: 0, normal: 1, rare: 2 }, byUse = (a, c) => rank[a.cat.use] + jit(a.cat.id, 0.45) - rank[c.cat.use] - jit(c.cat.id, 0.45);
   const daily = groups.filter((g) => !g.rare);
 
   /* 1. Hängendes: Langes dorthin, wo unter der Stange am meisten Platz ist. */
-  daily.filter((g) => g.cat.pref === 'hang').sort((a, c) => c.cat.hangL - a.cat.hangL).forEach((g) => {
+  daily.filter((g) => g.cat.pref === 'hang').sort((a, c) => c.cat.hangL + jit(c.cat.id, 15) - a.cat.hangL - jit(a.cat.id, 15)).forEach((g) => {
     const dir = g.cat.hangL >= 90 ? -1 : 1;
-    put(g, rails.filter((z) => !high(z)).sort((a, c) => dir * (a.free - c.free)));
+    put(g, rails.filter((z) => !high(z)).sort((a, c) => dir * (a.free - c.free) + jit(g.cat.id + a.id, 40) - jit(g.cat.id + c.id, 40)));
   });
   /* Selten genutztes Hängendes gleich danach, damit die Stangen fertig sind, bevor die Böden darunter gefüllt werden. */
   groups.filter((g) => g.rare && g.cat.pref === 'hang').forEach((g) => put(g, [...rails.filter(high), ...rails.filter((z) => !high(z))]));
@@ -1001,7 +1065,7 @@ function autoAssign(all, L) {
       const seq = low.filter((z) => z.cab === cab && z.kind !== 'rail' && z.kind !== 'comp').sort((a, c) => c.y - a.y);
       for (let i = 0; i < seq.length; i++) for (let j = i; j < seq.length; j++) {
         const win = seq.slice(i, j + 1); sport.forEach((g) => put(g, win));
-        const score = sport.reduce((a, g) => a + left(g), 0) * 1e4 + win.length * 100 - win.reduce((a, z) => a + off(z), 0) / win.length;
+        const score = sport.reduce((a, g) => a + left(g), 0) * 1e4 + win.length * 100 - win.reduce((a, z) => a + off(z), 0) / win.length + jit(win[0].id + win.length, 150);
         if (!best || score < best.score) best = { score, win };
         reset();
       }
@@ -1325,7 +1389,7 @@ function viewSchrank() {
   $('#main').innerHTML = `
     <div class="tools">
       ${seg('mode', [['kleidung', 'Kleidung'], ['teile', 'Einbauteile']], u.mode, 'Was verschieben')}
-      ${btn('auto', 'Auto-Vorschlag')}
+      ${btn('auto', 'Auto-Vorschlag')}${isSuggested(L) ? btn('autoRun', 'Nächster Vorschlag', '', 'data-v="1"') : ''}
       ${seg('show', [['AB', 'Beide'], ['A', 'A'], ['B', 'B']], u.show, 'Korpus anzeigen')}
       ${toggle('dims', 'Maße', u.dims)}${toggle('reach', 'Greifhöhe', u.reach)}
     </div>
@@ -1520,9 +1584,9 @@ function ask({ title, text: t, ok, danger, cancel = 'Abbrechen' }) {
     $('#askLayer').classList.remove('hidden'); setInert(); armBack(); $('#ask').focus();
   });
 }
-function toast(msg, canUndo) {
+function toast(msg, canUndo, next) {
   const t = $('#toast');
-  t.innerHTML = `<span class="grow">${esc(msg)}</span>${canUndo ? '<button type="button" data-act="undo">Rückgängig</button>' : ''}`;
+  t.innerHTML = `<span class="grow">${esc(msg)}</span>${canUndo || next ? `<span class="t-acts">${next ? '<button type="button" data-act="autoRun" data-v="1">Nächster Vorschlag</button>' : ''}${canUndo ? '<button type="button" data-act="undo">Rückgängig</button>' : ''}</span>` : ''}`;
   t.classList.remove('hidden'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), Math.max(canUndo ? 5000 : 4000, msg.length * 70));
 }
 
@@ -1773,11 +1837,11 @@ const freeName = (n) => { let t = n, i = 2; while (S.layouts.some((l) => l.name 
 
 /* ── Auto-Vorschlag ── */
 function openAuto() {
-  const off = PARTS.filter((p) => p.type === 'shelf' && cur().pos[p.id] == null).map((p) => p.name), n = openCount(cur()), all = S.items.length + S.categories.reduce((a, c) => a + c.rest, 0);
+  const off = PARTS.filter((p) => p.type === 'shelf' && autoBase(cur())[p.id] == null).map((p) => p.name), n = openCount(cur()), all = S.items.length + S.categories.reduce((a, c) => a + c.rest, 0);
   openSheet({
     title: 'Auto-Vorschlag',
-    body: () => (all ? `<p class="field">Verteilt Kleidung auf die Einbauteile. Schubladen und Gürtelschublade bleiben immer an ihrem Platz. Oft Genutztes kommt auf Hüft- bis Brusthöhe, Sport zusammen in einen Bereich, Kleinteile in Schubladen. Über ${f0(S.settings.reach)} cm landet nur selten Genutztes und was nach oben gehört.</p><p class="muted small">Wie oft etwas genutzt wird, stellst du pro Kategorie oder Teil ein. Danach kannst du alles frei ändern.</p>${off.length ? sw('spare', `Ausgebaute Böden mit einplanen (${esc(off.join(', '))}). Sie werden nur eingebaut, wenn der Platz dadurch besser genutzt wird.`, S.ui.spare) : ''}${sw('move', 'Einlegeböden und Stangen verstellen, wenn dadurch mehr passt. Gilt nur für „Alles neu verteilen“.', S.ui.move)}` : '<p>Es gibt noch keine Kleidung zum Verteilen. Füge zuerst Fotos oder eine Anzahl hinzu.</p>'),
-    foot: () => (all ? btn('autoRun', `Nur Offenes verteilen (${f0(n)})`, '', n ? 'data-v=""' : 'disabled') + btn('autoRun', 'Alles neu verteilen', 'primary', 'data-v="1"') : ''),
+    body: () => (all ? `<p class="field">Verteilt Kleidung auf die Einbauteile. Schubladen und Gürtelschublade bleiben immer an ihrem Platz. Oft Genutztes kommt auf Hüft- bis Brusthöhe, Sport zusammen in einen Bereich, Kleinteile in Schubladen. Über ${f0(S.settings.reach)} cm landet nur selten Genutztes und was nach oben gehört.</p><p class="muted small">Wie oft etwas genutzt wird, stellst du pro Kategorie oder Teil ein. Danach kannst du alles frei ändern. Jeder weitere Vorschlag ist eine neue Variante, „Rückgängig“ holt den vorigen zurück.</p>${off.length ? sw('spare', `Ausgebaute Böden mit einplanen (${esc(off.join(', '))}). Sie werden nur eingebaut, wenn der Platz dadurch besser genutzt wird.`, S.ui.spare) : ''}${sw('move', 'Einlegeböden und Stangen verstellen, wenn dadurch mehr passt. Gilt nur für „Alles neu verteilen“.', S.ui.move)}` : '<p>Es gibt noch keine Kleidung zum Verteilen. Füge zuerst Fotos oder eine Anzahl hinzu.</p>'),
+    foot: () => (all ? btn('autoRun', `Nur Offenes verteilen (${f0(n)})`, '', n ? 'data-v=""' : 'disabled') + btn('autoRun', isSuggested(cur()) ? 'Nächster Vorschlag' : 'Alles neu verteilen', 'primary', 'data-v="1"') : ''),
   });
 }
 
@@ -1886,9 +1950,9 @@ const ACT = {
   add: openAdd, rests: openRests, auto: openAuto,
   autoRun: (e) => {
     const all = !!e.dataset.v; let r; closeSheet(); toast('Vorschlag wird berechnet …');
-    setTimeout(() => { commit(() => { r = planAuto(all, S.ui.spare, S.ui.move); });
+    setTimeout(() => { commit(() => { r = all ? planNext() : planAuto(false, S.ui.spare, false); });
     const plus = r.added.length ? ` Geändert: ${r.added.join(', ')}.` : r.unused.length ? ` ${r.unused.join(', ')} ${r.unused.length === 1 ? 'bringt' : 'bringen'} hier keinen Vorteil.` : '';
-    toast((r.open ? `${plural(r.open, 'Teil passt', 'Teile passen')} nirgends ohne Warnung und ${r.open === 1 ? 'bleibt' : 'bleiben'} offen.` : r.noHigh ? `Verteilt. Über ${f0(S.settings.reach)} cm gibt es keinen Boden für selten Genutztes.` : 'Alles verteilt.') + plus + (r.moved.length ? ` Verstellt: ${r.moved.join(', ')}. Die Höhen stehen unter Einbauteile.` : ''), true); }, 60);
+    toast((r.n ? `Vorschlag ${r.n}. ` : '') + (r.again ? 'Mehr gute Varianten habe ich nicht gefunden, es geht von vorn los. ' : '') + (r.open ? `${plural(r.open, 'Teil passt', 'Teile passen')} nicht und ${r.open === 1 ? 'bleibt' : 'bleiben'} offen.` : r.noHigh ? `Verteilt. Über ${f0(S.settings.reach)} cm gibt es keinen Boden für selten Genutztes.` : 'Alles verteilt.') + plus + (r.moved.length ? ` Verstellt: ${r.moved.join(', ')}.` : ''), true, !!r.n); }, 60);
   },
   cam: () => { form.src = 'cam'; $('#camIn').click(); }, gal: () => { form.src = 'gal'; $('#galIn').click(); },
   fCat: (e) => { form.cat = e.dataset.v; refreshSheet(); }, fColor: (e) => { form.color = form.color === e.dataset.v ? '' : e.dataset.v; refreshSheet(); },
