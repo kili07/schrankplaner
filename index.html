@@ -291,7 +291,7 @@ svg text{font-family:var(--font)}
    Fotos sind unveränderlich: Ein neues Foto bekommt eine neue ID. Nur so
    bleiben Rückgängig und Zusammenführen ohne Sonderfälle richtig.        */
 const KEY = 'pax-planer';
-const APP_VERSION = '1.4'; // steht in den Einstellungen, damit am Handy prüfbar ist, welche Fassung läuft
+const APP_VERSION = '1.5'; // steht in den Einstellungen, damit am Handy prüfbar ist, welche Fassung läuft
 
 /* Bestand der Einbauteile: fest. Pro Layout ändert sich nur die Position. */
 const PARTS = [
@@ -323,7 +323,7 @@ const COLORS = {
 /* Ausgangslage, aus den Fotos vom 20.12.2026 geschätzt. Boden B4 ist noch nicht eingebaut. */
 const START_POS = {
   railA: 211.2, shelfA1: 83.2, trayA: 64, shelfA2: 35.2, drawerA: 16,
-  railB: 211.2, shelfB1: 76.8, shelfB2: 57.6, shelfB3: 38.4, shelfB4: null, drawerB1: 19.2, drawerB2: 0,
+  railB: 211.2, shelfB1: 92.8, shelfB2: 73.6, shelfB3: 54.4, shelfB4: null, drawerB1: 35.2, drawerB2: 16,
 };
 
 /* id, Name, Gruppe, bevorzugt, Nutzung, Stange: Breite/Länge, Stapel: Breite/Höhe/max, Einheiten, Reihen hintereinander (sonst 1) */
@@ -354,7 +354,7 @@ const START_CATS = [
 ];
 /* Später dazugekommene Kategorien: [ab Version, ID, steht hinter]. Ältere Stände
    bekommen sie einmal nachgetragen. Danach gelöscht bleibt gelöscht. */
-const VERSION = 4;
+const VERSION = 5;
 const NEW_CATS = [[2, 'sakkos', 'jacken'], [2, 'lange-unterwaesche', 'sporthosen'], [3, 'radtaschen', 'sportsocken'], [3, 'schlafsack', 'radtaschen'], [3, 'badehosen', 'sporthosen'], [4, 'muetzen', 'accessoires'], [4, 'kappen', 'muetzen']];
 const makeCat = (a) => ({
   id: a[0], name: a[1],
@@ -390,9 +390,9 @@ function blank() {
         compartments: 6,                  // Fächer der Gürtelschublade
       },
       cap: { drawerA: 100, drawerB: 75, comp: 6 }, // Kapazität in Einheiten
-      keep: {                             // unterstes Fach, das der Vorschlag für anderes freihält
-        A: { on: true, name: 'Stauraum', h: 16 },
-        B: { on: true, name: 'Spiele', h: 32 }, // h: gewünschte freie Höhe in cm
+      keep: {                             // Schrankboden ganz unten, den der Vorschlag für anderes freihält
+        A: { on: true, name: 'Stauraum' },
+        B: { on: true, name: 'Spiele' },
       },
       checked: {},                        // "cab.hole": true, sobald nachgemessen
     },
@@ -400,7 +400,7 @@ function blank() {
     items: [],                            // { id, cat, photo, name, color, note, rare }
     layouts: [newLayout('Ist-Zustand')],
     active: '',                           // ID des offenen Layouts
-    ui: { theme: 'auto', view: 'schrank', mode: 'kleidung', show: 'AB', reach: true, dims: false, status: 'open', cat: '', panel: false, series: true, spare: true, lastCat: '', sub: 'masse', compare: [] },
+    ui: { theme: 'auto', view: 'schrank', mode: 'kleidung', show: 'AB', reach: true, dims: false, status: 'open', cat: '', panel: false, series: true, spare: true, move: true, lastCat: '', sub: 'masse', compare: [] },
     meta: { lastExport: 0, dirty: 0 },
   };
 }
@@ -420,7 +420,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 function uid() { const a = new Uint32Array(3); crypto.getRandomValues(a); return [...a].map((n) => n.toString(36)).join('').slice(0, 16); }
 const nf1 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });
 const nf0 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 });
-const f1 = (n) => nf1.format(n), f0 = (n) => nf0.format(n);
+let mute = false;                         // beim Durchrechnen des Vorschlags braucht niemand die Texte
+const f1 = (n) => (mute ? '' : nf1.format(n)), f0 = (n) => (mute ? '' : nf0.format(n));
 const num = (s) => { const t = String(s ?? '').trim().replace(/\s/g, ''); const n = Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t); return t && Number.isFinite(n) ? n : null; };
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
 const r2 = (n) => Math.round(n * 100) / 100;
@@ -436,7 +437,7 @@ const LIMITS = {
   'cab.outerH': [100, 300, 1], 'cab.depth': [20, 100, 1], 'cab.innerH': [80, 295, 1], 'cab.hole': [1, 20, 2],
   'cab.A.outerW': [40, 200, 1], 'cab.A.innerW': [35, 199, 1], 'cab.B.outerW': [40, 200, 1], 'cab.B.innerW': [35, 199, 1],
   'size.shelfT': [0.5, 6, 1], 'size.drawerH': [5, 60, 1], 'size.trayH': [2, 30, 1], 'size.railGap': [2, 40, 1], 'size.compartments': [1, 12, 0],
-  'cap.drawerA': [1, 999, 0], 'cap.drawerB': [1, 999, 0], 'cap.comp': [1, 999, 0], reach: [100, 260, 0], 'keep.A.h': [5, 120, 1], 'keep.B.h': [5, 120, 1],
+  'cap.drawerA': [1, 999, 0], 'cap.drawerB': [1, 999, 0], 'cap.comp': [1, 999, 0], reach: [100, 260, 0],
 };
 const CAT_LIMITS = { hangW: [0.5, 50, 1], hangL: [10, 200, 1], foldW: [5, 90, 1], foldH: [0.5, 50, 1], foldMax: [1, 150, 1], foldRows: [1, 4, 0], units: [0.1, 200, 1], rest: [0, 999, 0] };
 /* Diese Werte waren im Auftrag offen und sind bis zur Bestätigung "nachmessen". */
@@ -516,12 +517,18 @@ function normalize(raw) {
   Object.assign(d.ui, {
     theme: one(u.theme, ['auto', 'light', 'dark'], 'auto'), view: one(u.view, ['schrank', 'packliste', 'vergleich', 'einstellungen'], 'schrank'),
     mode: one(u.mode, ['kleidung', 'teile'], 'kleidung'), show: one(u.show, ['AB', 'A', 'B'], 'AB'), reach: u.reach !== false, dims: u.dims === true,
-    status: one(u.status, ['open', 'done', 'all'], 'open'), cat: catIds.has(u.cat) ? u.cat : '', panel: u.panel === true, series: u.series !== false, spare: u.spare !== false,
+    status: one(u.status, ['open', 'done', 'all'], 'open'), cat: catIds.has(u.cat) ? u.cat : '', panel: u.panel === true, series: u.series !== false, spare: u.spare !== false, move: u.move !== false,
     lastCat: catIds.has(u.lastCat) ? u.lastCat : '', sub: one(u.sub, ['masse', 'kategorien', 'daten'], 'masse'), compare: Array.isArray(u.compare) ? u.compare.map(cleanId) : [],
   });
   const m = isObj(raw.meta) ? raw.meta : {};
   d.meta.lastExport = Number.isFinite(m.lastExport) ? m.lastExport : 0;
   d.meta.dirty = Number.isFinite(m.dirty) ? m.dirty : 0;
+  /* Bis Version 4 saßen die Schubladen in Korpus B im Plan 16 cm zu tief (Foto unten abgeschnitten). */
+  if ((Number(raw.v) || 1) < 5 && Array.isArray(raw.layouts)) for (const l of d.layouts) {
+    const p = l.pos, low = p.drawerB2; if (low == null || p.drawerB1 == null || Math.abs(p.drawerB1 - low - 19.2) > 0.1) continue;
+    for (const q of PARTS) if (low < 1 && q.cab === 'B' && q.type === 'shelf' && p[q.id] != null && p[q.id] < 150) p[q.id] = r2(p[q.id] + 16);
+    p.drawerB2 = START_POS.drawerB2; p.drawerB1 = START_POS.drawerB1;
+  }
   for (const l of d.layouts) fixPositions(l, d.settings);
   tidy(d);
   return d;
@@ -708,19 +715,20 @@ function zonesOf(L) {
     });
     const low = ps[ps.length - 1], clear = low ? bottom(low) : set.cab.innerH;
     out.push({ id: 'floor' + cab, part: null, cab, kind: 'floor', name: 'Schrankboden ' + cab, y: 0, h: 0, surface: 0, clear, cap: set.cab[cab].innerW, rail: low && low.type === 'rail' ? low.id : null });
-    /* Freihalten: der Schrankboden, oder der unterste Einlegeboden, wenn unten eine Schublade sitzt. */
-    if (set.keep[cab].on) {
-      const z = out.filter((q) => q.cab === cab && !q.top && (q.kind === 'shelf' || (q.kind === 'floor' && q.clear >= 8))).pop();
-      if (z) { z.keep = set.keep[cab].name; z.name = `${z.keep} (${z.name})`; }
-    }
+    if (set.keep[cab].on && clear >= 8) { const z = out[out.length - 1]; z.keep = set.keep[cab].name; z.name = `${z.keep} (${z.name})`; }
   }
   return out;
 }
 /* Inhalt einer Zone, gruppiert nach Kategorie */
 function contentOf(L, zid) {
-  const by = {};
-  for (const i of S.items) if (L.items[i.id] === zid) (by[i.cat] || (by[i.cat] = [])).push(i);
-  return S.categories.map((cat) => { const items = by[cat.id] || [], rest = (L.rest[cat.id] || {})[zid] || 0; return { cat, items, rest, n: items.length + rest }; }).filter((g) => g.n);
+  /* Läuft im Auto-Vorschlag hunderttausendfach, deshalb ohne überflüssige Listen. */
+  const by = {}, at = L.items, out = [];
+  for (const i of S.items) if (at[i.id] === zid) (by[i.cat] || (by[i.cat] = [])).push(i);
+  for (const cat of S.categories) {
+    const items = by[cat.id], m = L.rest[cat.id], rest = (m && m[zid]) || 0;
+    if (items || rest) out.push({ cat, items: items || [], rest, n: (items ? items.length : 0) + rest });
+  }
+  return out;
 }
 /* Stapel einer Gruppe: wie viele pro Stapel, wie viele Stapel, wie viele davon nebeneinander, Höhe des höchsten */
 function stackOf(g, limit) {
@@ -837,40 +845,11 @@ function costOf(L) {
   }
   return c;
 }
-/* Unten Platz schaffen: Die Einlegeböden über dem freien Fach rücken nach oben, die Reihenfolge
-   bleibt. Schubladen, Gürtelschublade und Stange bleiben, wo sie sind. Liefert mehrere
-   Anordnungen, mal mit altem Abstand, mal enger zusammen. */
-const keptOf = (L, cab) => zonesOf(L).find((z) => z.cab === cab && z.keep);
-function raised(L, cab, h) {
-  const hole = S.settings.cab.hole, up = (y) => r2(Math.ceil(y / hole - EPS) * hole), out = [], seen = new Set();
-  const k = keptOf(L, cab), top = zonesOf(L).find((z) => z.cab === cab && z.top);
-  const ps = PARTS.filter((p) => p.cab === cab && p.type === 'shelf' && L.pos[p.id] != null && L.pos[p.id] >= k.surface && !(top && top.id === p.id)).sort((a, b) => L.pos[a.id] - L.pos[b.id]);
-  for (const stay of [true, false]) for (const gap of [30, 26, 23, 20, 17, 14]) {
-    const t = JSON.parse(JSON.stringify(L)); let y = up(k.surface + h), ok = true;
-    ps.forEach((p) => { t.pos[p.id] = null; });
-    for (const p of ps) {
-      if (stay) y = Math.max(y, L.pos[p.id]);
-      while (y <= S.settings.cab.innerH && !isFree(t, p.id, y)) y = r2(y + hole);
-      if (y > S.settings.cab.innerH) { ok = false; break; }
-      t.pos[p.id] = y; y = up(y + partH(p) + gap);
-    }
-    const key = JSON.stringify(t.pos), now = ok && keptOf(t, cab);
-    if (now && now.id === k.id && now.clear >= h - EPS && !seen.has(key)) { seen.add(key); out.push(t); }
-  }
-  return out;
-}
 /* Vorschlag mit ausgebauten Einlegeböden: jede sinnvolle Höhe durchrechnen und
    den Boden nur einbauen, wenn die Verteilung dadurch deutlich besser wird. */
-function planAuto(all, spare) {
-  const L = cur(), copy = (l) => JSON.parse(JSON.stringify(l)), added = [], unused = [];
-  const start = copy(L), tight = [];
-  for (const cab of 'AB') {
-    const k = S.settings.keep[cab], now = keptOf(start, cab);
-    if (!now || now.clear >= k.h - EPS) continue;
-    let hit = null;
-    for (const t of raised(start, cab, k.h)) { const pos = { ...t.pos }; autoAssign(all, t); const c = costOf(t); if (!hit || c < hit.c - EPS) hit = { c, pos }; }
-    if (hit) { start.pos = hit.pos; added.push(`Böden in Korpus ${cab} nach oben gerückt, unten ${f1(keptOf(start, cab).clear)} cm für ${k.name}`); } else tight.push(`${k.name} ${cab}`);
-  }
+function planAuto(all, spare, move) {
+  const L = cur(), copy = (l) => JSON.parse(JSON.stringify(l)), added = [], unused = [], maybe = [];
+  const start = copy(L);
   let best = copy(start), res = autoAssign(all, best), cost = costOf(best);
   /* Mützen und Kappen gehören über die Stange. Fehlt dort ein Boden, kommt ein ausgebauter
      ganz nach oben und die Stange rückt so wenig wie möglich tiefer. */
@@ -885,10 +864,10 @@ function planAuto(all, spare) {
         let q = k; while (q > 0 && !isFree(t, rail.id, r2(q * hole))) q--;
         if (!isFree(t, rail.id, r2(q * hole))) continue; t.pos[rail.id] = r2(q * hole);
         const pos = { ...t.pos }, r = autoAssign(all, t), c = costOf(t);
-        if (!hit || c < hit.c - EPS) hit = { t, r, c, pos, text: [`${p.name} bei ${f1(y)} cm als oberstes Fach`, `${rail.name} auf ${f1(pos[rail.id])} cm`] };
+        if (!hit || c < hit.c - EPS) hit = { t, r, c, pos, parts: [[p.id, ' als oberstes Fach'], [rail.id, '']] };
       }
     }
-    if (hit && bad(hit.t) <= bad(best)) { best = hit.t; res = hit.r; cost = hit.c; start.pos = hit.pos; added.push(...hit.text); }
+    if (hit && bad(hit.t) <= bad(best)) { best = hit.t; res = hit.r; cost = hit.c; start.pos = hit.pos; added.push(...hit.parts); }
   }
   for (const p of spare ? PARTS.filter((x) => x.type === 'shelf' && start.pos[x.id] == null) : []) {
     let hit = null;
@@ -896,18 +875,62 @@ function planAuto(all, spare) {
       const y = r2(k * S.settings.cab.hole); if (!isFree(start, p.id, y)) continue;
       const t = copy(start); t.pos[p.id] = y;
       const zs = zonesOf(t).filter((z) => z.cab === p.cab), me = zs.findIndex((z) => z.id === p.id), under = zs[me + 1];
-      /* Das freigehaltene Fach nicht verkleinern */
-      const k0 = keptOf(start, p.cab), k1 = keptOf(t, p.cab);
-      if (k0 && (!k1 || k1.id !== k0.id || k1.clear < Math.min(k0.clear, S.settings.keep[p.cab].h) - EPS)) continue;
       /* Unter 15 cm lichter Höhe lohnt sich ein Boden nicht. */
       if (zs[me].clear < 15 || (under && under.clear !== undefined && under.clear < 15)) continue;
       const r = autoAssign(all, t), c = costOf(t);
       if (!hit || c < hit.c - EPS) hit = { t, r, c, y };
     }
-    if (hit && hit.c < cost - 100) { best = hit.t; res = hit.r; cost = hit.c; start.pos[p.id] = hit.y; added.push(`${p.name} bei ${f1(hit.y)} cm`); } else unused.push(p.name);
+    if (hit && hit.c < cost - 100) { best = hit.t; res = hit.r; cost = hit.c; start.pos[p.id] = hit.y; added.push([p.id, '']); } else { unused.push(p.name); if (hit) maybe.push({ ...hit, p }); }
+  }
+  const moved = [];
+  if (all && move) {
+    const go = (t, c) => tune(t, c, (x) => autoAssign(all, x));
+    mute = true;
+    try {
+      const r = go(best, cost); if (r) { best = r.t; res = r.r; cost = r.c; }
+      /* Ein ausgebauter Boden, der allein nichts brachte, kann sich lohnen, wenn die anderen mitrücken. */
+      for (const m of maybe) {
+        const q = go(m.t, m.c) || m; if (q.c > cost - 1000) continue;
+        best = q.t; res = q.r; cost = q.c; added.push([m.p.id, '']); unused.splice(unused.indexOf(m.p.name), 1); break;
+      }
+    } finally { mute = false; }
+    for (const p of PARTS) if (L.pos[p.id] != null && best.pos[p.id] !== L.pos[p.id] && !added.some((a) => a[0] === p.id)) moved.push(p.name);
   }
   for (const k of ['pos', 'items', 'rest', 'fit']) L[k] = best[k];
-  return { ...res, added, unused, tight };
+  return { ...res, added: added.map(([id, how]) => `${PART[id].name} bei ${f1(best.pos[id])} cm${how}`), unused, moved };
+}
+/* Einlegeböden und Stangen verstellen, solange dadurch mindestens ein Teil mehr passt oder
+   viel besser liegt. Schubladen und Gürtelschublade sind verschraubt und bleiben immer fest. */
+function tune(from, cost, assign) {
+  const hole = S.settings.cab.hole, top = Math.floor(S.settings.cab.innerH / hole), seen = new Set(), GAIN = 1000;
+  const ids = PARTS.filter((p) => (p.type === 'shelf' || p.type === 'rail') && from.pos[p.id] != null).map((p) => p.id);
+  const roomy = (t, cab) => zonesOf(t).every((z) => z.cab !== cab || z.kind !== 'shelf' || z.clear >= 15);
+  let best = { t: from, c: cost, r: null };
+  const attempt = (pos, cab) => {
+    const key = JSON.stringify(pos); if (seen.has(key)) return null; seen.add(key);
+    const t = { ...JSON.parse(JSON.stringify(from)), pos };
+    if (PARTS.some((p) => p.cab === cab && pos[p.id] != null && !isFree(t, p.id, pos[p.id])) || !roomy(t, cab)) return null;
+    const r = assign(t); return { t, r, c: costOf(t) };
+  };
+  for (let round = 0, better = true; better && round < 5; round++) {
+    let hit = best;
+    for (const id of ids) {
+      const cab = PART[id].cab, at = best.t.pos, shelves = ids.filter((q) => PART[q].type === 'shelf' && PART[q].cab === cab && at[q] >= at[id]);
+      for (let k = 1; k <= top; k++) {
+        const y = r2(k * hole), d = y - at[id], far = Math.abs(d);
+        /* In der Nähe jedes Loch, weiter weg nur jedes dritte */
+        if (!d || far > 80 || (far > 5 * hole && k % 3)) continue;
+        const one = attempt({ ...at, [id]: y }, cab); if (one && one.c < hit.c) hit = one;
+        /* Boden samt allen Böden darüber verschieben */
+        if (PART[id].type === 'shelf' && shelves.length > 1 && far <= 30) { const pos = { ...at }; shelves.forEach((q) => { pos[q] = r2(at[q] + d); }); const all = attempt(pos, cab); if (all && all.c < hit.c) hit = all; }
+      }
+    }
+    better = hit !== best && hit.c <= best.c - GAIN; if (better) best = hit;
+  }
+  /* Was sich für weniger als ein Teil bewegt hat, kommt zurück an den alten Platz. */
+  seen.clear();
+  for (const id of ids) if (best.t.pos[id] !== from.pos[id]) { const t = attempt({ ...best.t.pos, [id]: from.pos[id] }, PART[id].cab); if (t && t.c < best.c + GAIN) best = t; }
+  return best.r ? best : null;
 }
 function autoAssign(all, L) {
   if (all) { L.items = {}; L.rest = {}; }
@@ -1427,8 +1450,8 @@ function viewSettings() {
       <div class="field" style="margin-top:12px"><span class="lbl">Reihenfolge von links nach rechts</span>${seg('order', [['AB', 'A, dann B'], ['BA', 'B, dann A']], s.order, 'Reihenfolge')}</div></section>
     <section class="sec"><h2>Einbauteile</h2><p class="muted small">Die Startpositionen im Layout „Ist-Zustand“ sind aus deinen Fotos geschätzt. Verschiebe sie in der Ansicht Schrank unter Einbauteile.</p>
       ${setField('size.shelfT', 'Einlegeboden, Dicke', 'cm')}${setField('size.drawerH', 'Schublade, Fronthöhe', 'cm')}${setField('size.trayH', 'Gürtelschublade, Höhe', 'cm')}${setField('size.compartments', 'Gürtelschublade, Fächer', '')}${setField('size.railGap', 'Stange, Abstand nach oben', 'cm')}</section>
-    <section class="sec"><h2>Unterstes Fach freihalten</h2><p class="muted small">Das ist der Schrankboden oder, wenn dort eine Schublade sitzt, der unterste Einlegeboden. Der Auto-Vorschlag legt dort keine Kleidung ab und rückt die Böden darüber nach oben, bis die Höhe reicht. Schubladen verschiebt er nie.</p>
-      ${['A', 'B'].map((k) => sw('keep', `Korpus ${k} freihalten`, s.keep[k].on).replace('data-act', `data-v="${k}" data-act`) + (s.keep[k].on ? `<label class="set"><span>Wofür</span><input type="text" maxlength="24" style="grid-column:2/4;text-align:left" data-keep="${k}" value="${esc(s.keep[k].name)}"></label>${setField(`keep.${k}.h`, 'Freie Höhe', 'cm')}` : '')).join('')}</section>
+    <section class="sec"><h2>Schrankboden freihalten</h2><p class="muted small">Der Platz ganz unten, unter den Schubladen. Der Auto-Vorschlag legt dort keine Kleidung ab.</p>
+      ${['A', 'B'].map((k) => sw('keep', `Korpus ${k} freihalten`, s.keep[k].on).replace('data-act', `data-v="${k}" data-act`) + (s.keep[k].on ? `<label class="set"><span>Wofür</span><input type="text" maxlength="24" style="grid-column:2/4;text-align:left" data-keep="${k}" value="${esc(s.keep[k].name)}"></label>` : '')).join('')}</section>
     <section class="sec"><h2>Kapazität</h2><p class="muted small">1 Einheit entspricht etwa einem Paar Socken.</p>
       ${setField('cap.drawerA', 'Schublade in Korpus A', 'Einh.')}${setField('cap.drawerB', 'Schublade in Korpus B', 'Einh.')}${setField('cap.comp', 'Fach der Gürtelschublade', 'Einh.')}</section>
     <section class="sec"><h2>Anzeige</h2>${setField('reach', 'Greifhöhe ab Zimmerboden', 'cm')}
@@ -1602,7 +1625,7 @@ function openZone(zid) {
         ${flat && i.groups.length ? sw('fit', 'Stapel niedriger bilden, damit sie darunter passen', cur().fit[zid]) : ''}
         <div style="margin-top:14px">${i.groups.map((g) => `<div class="grp k-${g.cat.group}"><div class="grp-h"><i class="sw"></i>${esc(g.cat.name)}: ${f0(g.n)}</div>
           ${g.items.length ? `<div class="grid">${g.items.map((it) => { const k = 'i:' + it.id; return `<button type="button" class="tile k-${g.cat.group}" data-act="zpick" data-tok="${esc(k)}" aria-pressed="${zsel.has(k)}" aria-label="${esc(itemName(it))}">${face({ item: it })}<span class="cap">${dot(it.color)}${esc(itemName(it))}</span></button>`; }).join('')}</div>` : ''}
-          ${g.rest ? `<div class="row" style="margin-top:6px"><span class="grow">Ohne Foto</span>${stepper('zr-' + g.cat.id, g.rest, `data-kind="zone" data-cat="${esc(g.cat.id)}" data-zone="${esc(zid)}"`)}</div>` : ''}</div>`).join('') || `<p class="muted">${i.z.keep ? 'Bleibt für anderes frei, der Auto-Vorschlag legt hier keine Kleidung ab. Ändern unter Einstellungen, Maße, „Unterstes Fach freihalten“.' : 'Leer. Ziehe Kleidung aus der Seitenleiste hierher.'}</p>`}</div>`;
+          ${g.rest ? `<div class="row" style="margin-top:6px"><span class="grow">Ohne Foto</span>${stepper('zr-' + g.cat.id, g.rest, `data-kind="zone" data-cat="${esc(g.cat.id)}" data-zone="${esc(zid)}"`)}</div>` : ''}</div>`).join('') || `<p class="muted">${i.z.keep ? 'Bleibt für anderes frei, der Auto-Vorschlag legt hier keine Kleidung ab. Ändern unter Einstellungen, Maße, „Schrankboden freihalten“.' : 'Leer. Ziehe Kleidung aus der Seitenleiste hierher.'}</p>`}</div>`;
     },
     foot: () => {
       const i = info(); if (!i || !i.groups.length) return '';
@@ -1753,7 +1776,7 @@ function openAuto() {
   const off = PARTS.filter((p) => p.type === 'shelf' && cur().pos[p.id] == null).map((p) => p.name), n = openCount(cur()), all = S.items.length + S.categories.reduce((a, c) => a + c.rest, 0);
   openSheet({
     title: 'Auto-Vorschlag',
-    body: () => (all ? `<p class="field">Verteilt Kleidung auf die Einbauteile. Schubladen bleiben immer an ihrem Platz. Einlegeböden rücken nur für das freigehaltene Fach unten nach oben, eine Stange nur für Mützen und Kappen etwas tiefer. Oft Genutztes kommt auf Hüft- bis Brusthöhe, Sport zusammen in einen Bereich, Kleinteile in Schubladen. Über ${f0(S.settings.reach)} cm landet nur selten Genutztes und was nach oben gehört.</p><p class="muted small">Wie oft etwas genutzt wird, stellst du pro Kategorie oder Teil ein. Danach kannst du alles frei ändern.</p>${off.length ? sw('spare', `Ausgebaute Böden mit einplanen (${esc(off.join(', '))}). Sie werden nur eingebaut, wenn der Platz dadurch besser genutzt wird.`, S.ui.spare) : ''}` : '<p>Es gibt noch keine Kleidung zum Verteilen. Füge zuerst Fotos oder eine Anzahl hinzu.</p>'),
+    body: () => (all ? `<p class="field">Verteilt Kleidung auf die Einbauteile. Schubladen und Gürtelschublade bleiben immer an ihrem Platz. Oft Genutztes kommt auf Hüft- bis Brusthöhe, Sport zusammen in einen Bereich, Kleinteile in Schubladen. Über ${f0(S.settings.reach)} cm landet nur selten Genutztes und was nach oben gehört.</p><p class="muted small">Wie oft etwas genutzt wird, stellst du pro Kategorie oder Teil ein. Danach kannst du alles frei ändern.</p>${off.length ? sw('spare', `Ausgebaute Böden mit einplanen (${esc(off.join(', '))}). Sie werden nur eingebaut, wenn der Platz dadurch besser genutzt wird.`, S.ui.spare) : ''}${sw('move', 'Einlegeböden und Stangen verstellen, wenn dadurch mehr passt. Gilt nur für „Alles neu verteilen“.', S.ui.move)}` : '<p>Es gibt noch keine Kleidung zum Verteilen. Füge zuerst Fotos oder eine Anzahl hinzu.</p>'),
     foot: () => (all ? btn('autoRun', `Nur Offenes verteilen (${f0(n)})`, '', n ? 'data-v=""' : 'disabled') + btn('autoRun', 'Alles neu verteilen', 'primary', 'data-v="1"') : ''),
   });
 }
@@ -1862,12 +1885,14 @@ const ACT = {
   step: (e) => { const i = e.parentNode.querySelector('input'); setStep(i, (num(i.value) || 0) + +e.dataset.d); },
   add: openAdd, rests: openRests, auto: openAuto,
   autoRun: (e) => {
-    const all = !!e.dataset.v; let r; closeSheet(); commit(() => { r = planAuto(all, S.ui.spare); });
+    const all = !!e.dataset.v; let r; closeSheet(); toast('Vorschlag wird berechnet …');
+    setTimeout(() => { commit(() => { r = planAuto(all, S.ui.spare, S.ui.move); });
     const plus = r.added.length ? ` Geändert: ${r.added.join(', ')}.` : r.unused.length ? ` ${r.unused.join(', ')} ${r.unused.length === 1 ? 'bringt' : 'bringen'} hier keinen Vorteil.` : '';
-    toast((r.open ? `${plural(r.open, 'Teil passt', 'Teile passen')} nirgends ohne Warnung und ${r.open === 1 ? 'bleibt' : 'bleiben'} offen.` : r.noHigh ? `Verteilt. Über ${f0(S.settings.reach)} cm gibt es keinen Boden für selten Genutztes.` : 'Alles verteilt.') + plus + (r.tight.length ? ` Nicht genug Platz für ${r.tight.join(', ')}.` : ''), true);
+    toast((r.open ? `${plural(r.open, 'Teil passt', 'Teile passen')} nirgends ohne Warnung und ${r.open === 1 ? 'bleibt' : 'bleiben'} offen.` : r.noHigh ? `Verteilt. Über ${f0(S.settings.reach)} cm gibt es keinen Boden für selten Genutztes.` : 'Alles verteilt.') + plus + (r.moved.length ? ` Verstellt: ${r.moved.join(', ')}. Die Höhen stehen unter Einbauteile.` : ''), true); }, 60);
   },
   cam: () => { form.src = 'cam'; $('#camIn').click(); }, gal: () => { form.src = 'gal'; $('#galIn').click(); },
   fCat: (e) => { form.cat = e.dataset.v; refreshSheet(); }, fColor: (e) => { form.color = form.color === e.dataset.v ? '' : e.dataset.v; refreshSheet(); },
+  move: () => { S.ui.move = !S.ui.move; save(); refreshSheet(); },
   fRare: () => { form.rare = !form.rare; refreshSheet(); }, spare: () => { S.ui.spare = !S.ui.spare; save(); refreshSheet(); }, series: () => { S.ui.series = !S.ui.series; save(); refreshSheet(); },
   addSave: saveAdd, itemSave: saveItem,
   itemDel: async () => {
