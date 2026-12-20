@@ -1,0 +1,1854 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Sperrt jeden Netzwerkzugriff: nur Inline-Code und lokale Bilder sind erlaubt. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#EDEFF1">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" href="data:,">
+<title>PAX-Planer</title>
+<script>
+/* Theme vor dem Stylesheet setzen, sonst blitzt beim Start das falsche auf. */
+(function () {
+  var t = 'auto';
+  try { t = (JSON.parse(localStorage.getItem('pax-planer')) || {}).ui.theme || 'auto'; } catch (e) { /* leerer Start */ }
+  if (t === 'auto') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  document.documentElement.dataset.theme = t;
+})();
+</script>
+<style>
+/* ── Tokens: Farben nur hier ─────────────────────────────────── */
+:root{
+  --s-half:4px; --s1:8px; --s2:16px; --s3:24px;
+  --r:6px; --r-sheet:12px;
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;
+  --safe:env(safe-area-inset-bottom,0px);
+  --peek:60px;
+}
+:root[data-theme="light"]{
+  color-scheme:light;
+  --bg:#EDEFF1; --surface:#FFFFFF; --surface-2:#F3F5F7; --line:#D5DADF; --line-2:#BAC2CA;
+  --text:#1A1E22; --muted:#59636D;
+  --accent:#0B5CAD; --on-accent:#FFFFFF; --accent-soft:#E2EDF8;
+  --warn:#B3261E; --on-warn:#FFFFFF; --warn-soft:#FBE9E7;
+  --body:#FFFFFF; --inside:#E6E9EC; --board:#3B332D; --front:#FBFBFA; --rail:#555C63; --edge:#9AA3AC;
+  --g-hang:#51637A; --g-fold:#45A09A; --g-small:#8C6BB3; --g-sport:#D9661A;
+  --scrim:rgba(20,24,28,.45);
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#14171A; --surface:#1E2226; --surface-2:#272C31; --line:#363C42; --line-2:#4D555D;
+  --text:#ECEFF1; --muted:#A3ADB6;
+  --accent:#7DB5F0; --on-accent:#0F1A26; --accent-soft:#223548;
+  --warn:#FF9C92; --on-warn:#2B0B08; --warn-soft:#43231F;
+  --body:#343A40; --inside:#191C1F; --board:#8B7868; --front:#3A4147; --rail:#A7AFB7; --edge:#69727B;
+  --g-hang:#7A8CA6; --g-fold:#5CC0B8; --g-small:#A384CB; --g-sport:#EC7F35;
+  --scrim:rgba(0,0,0,.6);
+}
+
+/* ── Grundgerüst ─────────────────────────────────────────────── */
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 var(--font);overflow-wrap:break-word}
+h1,h2,h3,p{margin:0}
+h2{font-size:19px;font-weight:650}
+h3{font-size:15px;font-weight:650}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.hidden{display:none !important}
+.muted{color:var(--muted)} .small{font-size:13px} .num{font-variant-numeric:tabular-nums}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.btn{min-height:44px;padding:0 14px;border:1px solid var(--line-2);border-radius:var(--r);background:var(--surface);font-weight:550}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.danger{border-color:var(--warn);color:var(--warn)}
+.btn.danger.solid{background:var(--warn);color:var(--on-warn)}
+.btn.toggle[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.icon{width:44px;padding:0;display:inline-grid;place-items:center;flex:none}
+.icon svg{width:20px;height:20px}
+.link{border:0;background:none;padding:0 4px;min-height:44px;color:var(--accent);font-weight:550}
+.row{display:flex;gap:var(--s1);align-items:center;flex-wrap:wrap}
+.row.nowrap{flex-wrap:nowrap} .grow{flex:1;min-width:0}
+.seg{display:inline-flex;border:1px solid var(--line-2);border-radius:var(--r);overflow:hidden;background:var(--surface);max-width:100%}
+.seg button{border:0;border-left:1px solid var(--line);background:none;min-height:42px;padding:0 12px;min-width:44px;font-weight:550}
+.seg button:first-child{border-left:0}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+.seg.full{display:flex} .seg.full button{flex:1;padding:0 4px;min-width:0}
+input[type=text],textarea,select{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line-2);border-radius:var(--r);background:var(--surface);font-size:16px}
+textarea{min-height:72px;resize:vertical}
+.lbl{font-size:13px;color:var(--muted);margin-bottom:4px;display:block}
+.field{margin-bottom:var(--s2)}
+.badge{display:inline-block;font-size:12px;line-height:18px;padding:0 6px;border:1px dashed var(--accent);border-radius:4px;color:var(--accent);white-space:nowrap}
+.note{padding:10px 12px;border-left:3px solid var(--accent);background:var(--surface);font-size:14px}
+.note.warn{border-color:var(--warn)}
+
+header.top{position:sticky;top:0;z-index:20;background:var(--surface);border-bottom:1px solid var(--line)}
+.top-in{max-width:1500px;margin:0 auto;padding:4px 12px 0}
+.top-line{display:flex;align-items:center;gap:6px}
+.top-line .icon{border-color:transparent;background:none}
+.layout-btn{border:0;background:none;text-align:left;flex:1;min-width:0;min-height:48px;padding:0}
+.layout-btn b{display:block;font-size:17px;font-weight:650;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.layout-btn span{font-size:12px;color:var(--accent)}
+.tabs{display:flex}
+.tabs button{flex:1 1 auto;white-space:nowrap;min-height:44px;border:0;background:none;padding:0 4px;font-size:14px;color:var(--muted);border-bottom:3px solid transparent;font-weight:550}
+.tabs button[aria-current="page"]{color:var(--text);border-color:var(--accent)}
+
+.shell{max-width:1500px;margin:0 auto}
+main{padding:12px 12px calc(var(--peek) + var(--safe) + 24px);min-width:0}
+.no-panel main{padding-bottom:calc(var(--safe) + 32px)}
+
+/* ── Schrankansicht ──────────────────────────────────────────── */
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.tools .btn{padding:0 10px} .tools .btn,.tools .seg button{font-size:14px} .tools .seg button{padding:0 10px}
+.notices{display:grid;gap:6px;margin-bottom:10px}
+.notices .note{display:flex;align-items:center;gap:8px;padding:0 10px;min-height:44px}
+.stage{min-width:0}
+.stage svg{display:block;margin:0 auto;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+svg text{font-family:var(--font)}
+.c-body{fill:var(--body);stroke:var(--edge)} .c-in{fill:var(--inside)}
+.c-hole{stroke:var(--edge);stroke-width:2}
+.c-board{fill:var(--board)} .c-front{fill:var(--front);stroke:var(--edge)} .c-rail{fill:var(--rail)}
+.c-track{fill:var(--line)} .c-hook{stroke:var(--rail);stroke-width:1}
+.g-hang{fill:var(--g-hang)} .g-fold{fill:var(--g-fold)} .g-small{fill:var(--g-small)} .g-sport{fill:var(--g-sport)}
+.cloth{stroke:var(--inside);stroke-width:.8}
+.c-tag{fill:var(--surface);stroke:var(--line-2)} .c-tag.warn{fill:var(--warn);stroke:var(--warn)}
+.t{fill:var(--text)} .t-m{fill:var(--muted)} .t-w{fill:var(--on-warn)} .t-a{fill:var(--accent)} .t-warn{fill:var(--warn)}
+.c-bad{stroke:var(--warn);stroke-width:3} .c-badbox{fill:none;stroke:var(--warn);stroke-width:2}
+.dim{stroke:var(--accent);stroke-width:1;fill:none} .dim-bg{fill:var(--surface)}
+.reach{stroke:var(--accent);stroke-width:1.5;stroke-dasharray:6 4}
+.hl{fill:var(--accent);fill-opacity:.16;stroke:var(--accent);stroke-width:2;pointer-events:none}
+.raw{fill:none;stroke:var(--warn);stroke-width:1.5;stroke-dasharray:4 3;pointer-events:none}
+.dimmed{opacity:.28}
+.part{cursor:grab;touch-action:none} .part .grip{fill:transparent}
+.part .outline{fill:none;stroke:var(--accent);stroke-width:1.5}
+.part.lifted{opacity:.3}
+[data-run]{cursor:grab}
+
+.zones{margin-top:16px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
+.zones h3{padding:10px 12px;border-bottom:1px solid var(--line)}
+.zone{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;padding:8px 12px;min-height:48px}
+.zones h3 + .zone{border-top:0}
+.zone-h{display:flex;justify-content:space-between;gap:8px} .zone-h b{font-weight:600}
+.bar{height:6px;background:var(--line);margin-top:6px;border-radius:3px;overflow:hidden;display:flex}
+.bar i{display:block;height:100%}
+.b-hang{background:var(--g-hang)} .b-fold{background:var(--g-fold)} .b-small{background:var(--g-small)} .b-sport{background:var(--g-sport)}
+.w-line{color:var(--warn);font-size:13px;margin-top:4px;display:block} .h-line{color:var(--muted);font-size:13px;margin-top:4px;display:block}
+
+/* ── Kleidungsleiste / Ablage ────────────────────────────────── */
+.panel{position:fixed;left:0;right:0;bottom:0;z-index:15;background:var(--surface);border-top:1px solid var(--line-2);padding-bottom:var(--safe);transition:transform .2s ease-out}
+.panel-head{display:flex;align-items:center;gap:8px;height:var(--peek);padding:0 12px}
+.panel-toggle{border:0;background:none;text-align:left;padding:0;min-height:44px;flex:1;min-width:0}
+.panel-toggle b{font-weight:650;display:block;line-height:1.3} .panel-toggle span{display:block;font-size:12px;color:var(--accent)}
+.panel-body{padding:0 12px 10px}
+.panel.closed .panel-body{display:none}
+.dragging .panel.from-panel{transform:translateY(calc(100% - var(--peek) - var(--safe)))}
+.panel.target{box-shadow:inset 0 0 0 3px var(--accent)}
+.filters{display:flex;gap:8px;margin-bottom:8px}
+.filters select{flex:1;min-width:0} .filters .seg{flex:none} .filters .seg button{padding:0 9px;font-size:13px}
+.tiles{display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,auto);grid-auto-columns:76px;justify-content:start;gap:8px;overflow-x:auto;overscroll-behavior:contain;touch-action:pan-x;padding:2px}
+.tile{position:relative;border:1px solid var(--line);border-radius:var(--r);background:var(--surface-2);padding:0;text-align:left;overflow:hidden;min-width:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;display:block;width:100%}
+.tile .pic{display:grid;place-items:center;width:100%;aspect-ratio:1;object-fit:cover;background:var(--surface-2);font-size:22px;font-weight:650;border-bottom:4px solid var(--c)}
+.tile .cap{display:block;padding:2px 5px 4px;font-size:12px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile .cap.sub{padding-top:0;color:var(--muted)}
+.tile[aria-pressed="true"]{box-shadow:inset 0 0 0 3px var(--accent);border-color:var(--accent)}
+.tile[aria-pressed="true"] .pic{opacity:.65}
+.tile .dot,.dot{display:inline-block;width:10px;height:10px;border-radius:50%;border:1px solid var(--line-2);vertical-align:-1px}
+.k-hang{--c:var(--g-hang)} .k-fold{--c:var(--g-fold)} .k-small{--c:var(--g-small)} .k-sport{--c:var(--g-sport)}
+.ghost{position:fixed;left:0;top:0;z-index:60;pointer-events:none;background:var(--surface);border:2px solid var(--accent);border-radius:var(--r);padding:6px 10px;font-size:13px;max-width:250px;font-weight:550}
+.ghost.bad{border-color:var(--warn)} .ghost small{display:block;font-weight:400}
+.ghost .thumbs{display:flex;gap:3px;margin-bottom:4px} .ghost img{width:40px;height:40px;object-fit:cover;border-radius:3px;display:block}
+.dragging{cursor:grabbing} .dragging *{user-select:none;-webkit-user-select:none}
+.parts-tray{display:flex;flex-wrap:wrap;gap:8px}
+.part-tile{border:1px solid var(--line-2);border-radius:var(--r);background:var(--surface-2);min-height:44px;padding:6px 12px;text-align:left;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+
+/* ── Sheet und Dialog ────────────────────────────────────────── */
+.scrim{position:fixed;inset:0;z-index:40;background:var(--scrim);display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--surface);width:100%;max-width:600px;max-height:92vh;max-height:92dvh;display:flex;flex-direction:column;border-radius:var(--r-sheet) var(--r-sheet) 0 0;outline:0}
+.sheet-head{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 16px;border-bottom:1px solid var(--line)}
+.sheet-head h2{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sheet-body{padding:16px;overflow-y:auto;overscroll-behavior:contain}
+.sheet-foot{padding:10px 16px calc(10px + var(--safe));border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap}
+.sheet-foot .btn{flex:1 1 auto}
+#askLayer{z-index:50;align-items:center;padding:16px}
+#askLayer .sheet{border-radius:var(--r-sheet);max-width:420px}
+#askLayer .sheet-body p{margin-bottom:4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
+.grp{margin-bottom:var(--s2)} .grp-h{display:flex;align-items:center;gap:6px;margin-bottom:6px;font-weight:600}
+.sw{width:12px;height:12px;border-radius:3px;background:var(--c);flex:none}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:44px;padding:0 12px;border:1px solid var(--line-2);border-radius:var(--r);background:var(--surface);display:inline-flex;align-items:center;gap:6px}
+.chip[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+.step{display:inline-flex;align-items:center;border:1px solid var(--line-2);border-radius:var(--r);overflow:hidden;background:var(--surface)}
+.step button{width:44px;height:44px;border:0;background:none;font-size:20px}
+.step input{width:56px;border:0;border-inline:1px solid var(--line);border-radius:0;text-align:center;padding:0}
+.list > *{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);min-height:56px;width:100%}
+.list > *:first-child{border-top:0}
+.list button.item{border-inline:0;border-bottom:0;background:none;text-align:left}
+.photo-big{display:block;max-width:100%;max-height:240px;margin:0 auto 12px;border-radius:var(--r)}
+.drafts{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px} .drafts img{height:96px;max-width:100%;border-radius:var(--r);object-fit:cover}
+.saved img{height:44px;width:44px}
+.switch{display:flex;align-items:center;gap:10px;min-height:44px;width:100%;border:0;background:none;text-align:left;padding:0}
+.switch i{flex:none;width:44px;height:26px;border-radius:13px;background:var(--line-2);position:relative}
+.switch i::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:var(--surface)}
+.switch[aria-checked="true"] i{background:var(--accent)} .switch[aria-checked="true"] i::after{left:21px}
+
+.toast{position:fixed;left:12px;right:12px;top:106px;z-index:70;margin:0 auto;max-width:460px;background:var(--text);color:var(--bg);border-radius:var(--r);padding:4px 6px 4px 14px;min-height:48px;display:flex;align-items:center;gap:8px;font-size:14px}
+.modal .toast{top:4px} .toast .grow{padding:6px 0}
+.toast button{border:0;background:none;color:inherit;text-decoration:underline;min-height:44px;font-weight:600}
+
+/* ── Einstellungen, Packliste, Vergleich ─────────────────────── */
+.page{max-width:820px;margin:0 auto}
+.sec{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-top:12px}
+.sec > h2{margin-bottom:6px} .sec > p{margin-bottom:10px}
+.set{display:grid;grid-template-columns:minmax(0,1fr) 92px 34px;gap:4px 8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.set .est{grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.set input{text-align:right}
+.pack{break-inside:avoid;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px;margin-top:10px}
+.pack-h{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.pack-cat{margin-top:8px}
+.pack-pics{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.pack-pics figure{margin:0;width:64px;font-size:11px;line-height:1.2} .pack-pics img,.pack-pics .ph{width:64px;height:64px;object-fit:cover;border-radius:4px;display:block;background:var(--surface-2)}
+.pack-pics figcaption{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.cmp > section{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:8px;min-width:0}
+.cmp h3{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:6px}
+.cmp dl{margin:8px 0 0;font-size:13px} .cmp dl div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 6px;border-top:1px solid var(--line);padding:4px 0}
+.cmp dt{color:var(--muted)} .cmp dd{margin:0} .cmp .over dd{color:var(--warn);font-weight:600}
+
+@media (max-width:899px) and (max-height:780px){.tiles{grid-template-rows:auto}}
+@media (min-width:900px){
+  .shell{display:grid;grid-template-columns:minmax(0,1fr) 380px}
+  .no-panel .shell{display:block}
+  main,.no-panel main{padding:16px 20px 32px}
+  .top-in{display:flex;align-items:center;gap:24px;padding:0 20px}
+  .top-line{flex:1;min-width:0} .tabs button{padding:0 14px;min-height:56px;font-size:15px}
+  .work{display:flex;gap:20px;align-items:flex-start;justify-content:center}
+  .work .stage{flex:1 1 auto} .work .zones{flex:0 0 250px;margin-top:20px}
+  .panel{position:sticky;top:57px;height:calc(100vh - 57px);border-top:0;border-left:1px solid var(--line);display:flex;flex-direction:column;z-index:5;align-self:start}
+  .panel-body,.panel.closed .panel-body{display:flex;flex-direction:column;min-height:0;flex:1}
+  .dragging .panel.from-panel{transform:none}
+  .panel-toggle{pointer-events:none} .panel-toggle span{color:var(--muted)}
+  .tiles{grid-auto-flow:row;grid-template-rows:none;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-columns:auto;justify-content:stretch;overflow:hidden auto;touch-action:pan-y;align-content:start;flex:1}
+  .scrim{align-items:center;padding:24px} .sheet{border-radius:var(--r-sheet);max-height:88vh}
+  .toast{top:auto;bottom:24px}
+  .cmp{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none !important}}
+@media print{
+  :root[data-theme]{--bg:#FFFFFF;--surface:#FFFFFF;--surface-2:#F3F5F7;--text:#000000;--muted:#444444;--line:#BBBBBB;--warn:#A00000;--accent:#000000;color-scheme:light}
+  header.top,.panel,.toast,.noprint,.scrim{display:none !important}
+  main{padding:0 !important} .pack{border-width:0 0 1px;border-radius:0;padding:8px 0}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<header class="top"><div class="top-in">
+  <div class="top-line" id="topLine"></div>
+  <nav class="tabs" id="tabs" aria-label="Ansichten"></nav>
+</div></header>
+<div class="shell">
+  <main id="main"></main>
+  <aside class="panel" id="panel" aria-label="Seitenleiste"></aside>
+</div>
+<div class="scrim hidden" id="sheetLayer"><div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" tabindex="-1"></div></div>
+<div class="scrim hidden" id="askLayer"><div class="sheet" id="ask" role="alertdialog" aria-modal="true" aria-labelledby="askTitle" tabindex="-1"></div></div>
+<div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+<!-- Außerhalb der Sheets, damit ein Neuzeichnen die Auswahl nicht abbricht. -->
+<div hidden>
+  <input type="file" id="camIn" accept="image/*" capture="environment">
+  <input type="file" id="galIn" accept="image/*" multiple>
+  <input type="file" id="impIn" accept="application/json,.json">
+</div>
+<noscript>Diese App braucht JavaScript.</noscript>
+<script>
+'use strict';
+/* ═══ 1. Datenmodell ═══════════════════════════════════════════════
+   Alles in cm. Höhen von Einbauteilen zählen ab dem Innenboden des
+   Korpus, die Greifhöhe zählt ab dem Zimmerboden (siehe base()).
+
+   localStorage "pax-planer": state (siehe blank())
+   IndexedDB    "pax-planer", Store "photos": { id, blob, t }
+   Fotos sind unveränderlich: Ein neues Foto bekommt eine neue ID. Nur so
+   bleiben Rückgängig und Zusammenführen ohne Sonderfälle richtig.        */
+const KEY = 'pax-planer';
+
+/* Bestand der Einbauteile: fest. Pro Layout ändert sich nur die Position. */
+const PARTS = [
+  { id: 'railA', type: 'rail', cab: 'A', name: 'Stange A' },
+  { id: 'shelfA1', type: 'shelf', cab: 'A', name: 'Boden A1' },
+  { id: 'trayA', type: 'tray', cab: 'A', name: 'Gürtelschublade A' },
+  { id: 'shelfA2', type: 'shelf', cab: 'A', name: 'Boden A2' },
+  { id: 'drawerA', type: 'drawer', cab: 'A', name: 'Schublade A' },
+  { id: 'railB', type: 'rail', cab: 'B', name: 'Stange B' },
+  { id: 'shelfB1', type: 'shelf', cab: 'B', name: 'Boden B1' },
+  { id: 'shelfB2', type: 'shelf', cab: 'B', name: 'Boden B2' },
+  { id: 'shelfB3', type: 'shelf', cab: 'B', name: 'Boden B3' },
+  { id: 'drawerB1', type: 'drawer', cab: 'B', name: 'Schublade B1' },
+  { id: 'drawerB2', type: 'drawer', cab: 'B', name: 'Schublade B2' },
+];
+const PART = Object.fromEntries(PARTS.map((p) => [p.id, p]));
+const RAIL_R = 1.5;                       // halbe Dicke der Stange
+const GROUPS = { hang: 'Hängend', fold: 'Gefaltet', sport: 'Sport', small: 'Klein' };
+const PREFS = { hang: 'Stange', fold: 'Boden', drawer: 'Schublade', tray: 'Fach' };
+const USES = { often: 'Oft', normal: 'Normal', rare: 'Selten' };
+const COLORS = {
+  schwarz: ['Schwarz', '#1b1b1b'], weiss: ['Weiß', '#ffffff'], grau: ['Grau', '#8d9196'], beige: ['Beige', '#d9c7a5'],
+  braun: ['Braun', '#6f4a2d'], navy: ['Dunkelblau', '#1d2c4f'], blau: ['Blau', '#2d6fc4'], hellblau: ['Hellblau', '#9cc3e6'],
+  gruen: ['Grün', '#3d7a47'], oliv: ['Oliv', '#6c6b3a'], rot: ['Rot', '#b8232b'], rosa: ['Rosa', '#e5a3b5'],
+  gelb: ['Gelb', '#e9c33b'], orange: ['Orange', '#e07a2c'], lila: ['Lila', '#7c55a0'],
+};
+
+/* Ausgangslage, aus den Fotos vom 20.12.2026 geschätzt. */
+const START_POS = {
+  railA: 211.2, shelfA1: 83.2, trayA: 64, shelfA2: 35.2, drawerA: 16,
+  railB: 211.2, shelfB1: 76.8, shelfB2: 57.6, shelfB3: 38.4, drawerB1: 19.2, drawerB2: 0,
+};
+
+/* id, Name, Gruppe, bevorzugt, Nutzung, Stange: Breite/Länge, Stapel: Breite/Höhe/max, Einheiten */
+const START_CATS = [
+  ['jacken', 'Jacken', 'hang', 'hang', 'normal', 8, 100, 40, 10, 30, 16],
+  ['pullover', 'Pullover', 'hang', 'hang', 'often', 5, 75, 30, 6, 36, 8],
+  ['hemden', 'Hemden', 'hang', 'hang', 'normal', 3, 90, 25, 3, 24, 4],
+  ['hosen-haengend', 'Hosen hängend', 'hang', 'hang', 'normal', 4, 70, 30, 4, 32, 5],
+  ['tshirts', 'T-Shirts', 'fold', 'fold', 'often', 3, 75, 25, 2, 30, 3],
+  ['hosen', 'Hosen', 'fold', 'fold', 'often', 4, 70, 30, 4, 32, 5],
+  ['pullover-gefaltet', 'Pullover gefaltet', 'fold', 'fold', 'normal', 5, 75, 30, 6, 36, 8],
+  ['sportshirts', 'Sportshirts', 'sport', 'fold', 'normal', 3, 75, 25, 1.5, 24, 2],
+  ['sporthosen', 'Sporthosen', 'sport', 'fold', 'normal', 3, 60, 25, 2, 24, 3],
+  ['sportjacken', 'Sportjacken', 'sport', 'fold', 'normal', 5, 75, 30, 5, 30, 7],
+  ['sportsocken', 'Sportsocken', 'sport', 'drawer', 'normal', 2, 30, 12, 4, 16, 1],
+  ['sport-sonstiges', 'Sonstiges', 'sport', 'fold', 'normal', 4, 60, 25, 4, 24, 3],
+  ['unterwaesche', 'Unterwäsche', 'small', 'drawer', 'often', 2, 35, 15, 1.5, 15, 1],
+  ['socken', 'Socken', 'small', 'drawer', 'often', 2, 30, 12, 4, 16, 1],
+  ['guertel', 'Gürtel', 'small', 'tray', 'normal', 2, 100, 12, 4, 12, 2],
+  ['accessoires', 'Accessoires', 'small', 'tray', 'normal', 2, 40, 12, 4, 12, 2],
+];
+const makeCat = (a) => ({
+  id: a[0], name: a[1],
+  group: a[2],                            // hang | fold | sport | small: bestimmt Farbe und Überschrift
+  pref: a[3],                             // hang | fold | drawer | tray: wo es hingehört (Hinweise, Auto-Vorschlag)
+  use: a[4],                              // often | normal | rare
+  hangW: a[5], hangL: a[6],               // Breite pro Teil auf der Stange, Länge ab Stange
+  foldW: a[7], foldH: a[8], foldMax: a[9], // Stapelbreite, Höhe pro Teil, maximale Stapelhöhe
+  units: a[10],                           // Volumen pro Teil; 1 Einheit ist etwa ein Paar Socken (0,5 Liter)
+  rest: 0,                                // Anzahl ohne Foto
+  est: true,                              // Platzwerte sind noch Schätzwerte
+});
+
+function blank() {
+  return {
+    v: 1,
+    settings: {
+      order: 'AB',                        // Reihenfolge links/rechts
+      reach: 205,                         // Greifhöhe ab Zimmerboden
+      cab: {
+        outerH: 236, depth: 58,
+        innerH: 226,                      // IKEA-Zeichnung
+        hole: 3.2,                        // Lochraster
+        A: { outerW: 100, innerW: 96.2 }, // IKEA-Zeichnung
+        B: { outerW: 75, innerW: 71.2 },  // aus A abgeleitet
+      },
+      size: {
+        shelfT: 1.8,                      // Dicke Einlegeboden
+        drawerH: 16,                      // Fronthöhe Schublade
+        trayH: 6,                         // Höhe Gürtelschublade
+        railGap: 6,                       // Mindestabstand Stange nach oben (Platz für Bügel)
+        compartments: 6,                  // Fächer der Gürtelschublade
+      },
+      cap: { drawerA: 100, drawerB: 75, comp: 6 }, // Kapazität in Einheiten
+      checked: {},                        // "cab.hole": true, sobald nachgemessen
+    },
+    categories: START_CATS.map(makeCat),
+    items: [],                            // { id, cat, photo, name, color, note, rare }
+    layouts: [newLayout('Ist-Zustand')],
+    active: '',                           // ID des offenen Layouts
+    ui: { theme: 'auto', view: 'schrank', mode: 'kleidung', show: 'AB', reach: true, dims: false, status: 'open', cat: '', panel: false, series: true, lastCat: '', sub: 'masse', compare: [] },
+    meta: { lastExport: 0, dirty: 0 },
+  };
+}
+function newLayout(name) {
+  return {
+    id: uid(), name,
+    pos: { ...START_POS },                // Einbauteil → Höhe der Unterkante (Stange: Mitte), null = ausgebaut
+    items: {},                            // Einzelteil-ID → Zone
+    rest: {},                             // Kategorie-ID → { Zone: Anzahl }
+    fit: {},                              // Zone → true: Stapel niedriger bilden, damit sie passen
+  };
+}
+
+/* ═══ 2. Helfer ════════════════════════════════════════════════════ */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function uid() { const a = new Uint32Array(3); crypto.getRandomValues(a); return [...a].map((n) => n.toString(36)).join('').slice(0, 16); }
+const nf1 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });
+const nf0 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 });
+const f1 = (n) => nf1.format(n), f0 = (n) => nf0.format(n);
+const num = (s) => { const t = String(s ?? '').trim().replace(/\s/g, ''); const n = Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t); return t && Number.isFinite(n) ? n : null; };
+const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
+const r2 = (n) => Math.round(n * 100) / 100;
+const plural = (n, one, many) => `${f0(n)} ${n === 1 ? one : many}`;
+const getPath = (o, p) => p.split('.').reduce((x, k) => (x == null ? x : x[k]), o);
+const setPath = (o, p, v) => { const k = p.split('.'); const l = k.pop(); k.reduce((x, y) => x[y], o)[l] = v; };
+const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+const wide = () => matchMedia('(min-width:900px)').matches;
+const bytes = (n) => (n < 1e6 ? `${f0(Math.max(1, n / 1e3))} KB` : `${f1(n / 1e6)} MB`);
+
+/* Grenzen der Zahlenfelder: [min, max, Nachkommastellen] */
+const LIMITS = {
+  'cab.outerH': [100, 300, 1], 'cab.depth': [20, 100, 1], 'cab.innerH': [80, 295, 1], 'cab.hole': [1, 20, 2],
+  'cab.A.outerW': [40, 200, 1], 'cab.A.innerW': [35, 199, 1], 'cab.B.outerW': [40, 200, 1], 'cab.B.innerW': [35, 199, 1],
+  'size.shelfT': [0.5, 6, 1], 'size.drawerH': [5, 60, 1], 'size.trayH': [2, 30, 1], 'size.railGap': [2, 40, 1], 'size.compartments': [1, 12, 0],
+  'cap.drawerA': [1, 999, 0], 'cap.drawerB': [1, 999, 0], 'cap.comp': [1, 999, 0], reach: [100, 260, 0],
+};
+const CAT_LIMITS = { hangW: [0.5, 50, 1], hangL: [10, 200, 1], foldW: [5, 90, 1], foldH: [0.5, 50, 1], foldMax: [1, 150, 1], units: [0.1, 200, 1], rest: [0, 999, 0] };
+/* Diese Werte waren im Auftrag offen und sind bis zur Bestätigung "nachmessen". */
+const MEASURE = {
+  'cab.A.innerW': 'Startwert aus der IKEA-Zeichnung', 'cab.B.innerW': 'Aus Korpus A abgeleitet', 'cab.innerH': 'Startwert aus der IKEA-Zeichnung',
+  'cab.hole': 'Übliches Raster, Lochmitte zu Lochmitte messen', 'size.shelfT': 'Geschätzt', 'size.drawerH': 'IKEA-Angabe für die 100er Schublade',
+  'size.trayH': 'Geschätzt', 'size.railGap': 'Geschätzt, Stangenmitte bis zum Teil darüber', 'size.compartments': 'Auf dem Foto gezählt, nur vordere Reihe',
+};
+const toMeasure = () => Object.keys(MEASURE).filter((k) => !S.settings.checked[k]);
+const lim = (v, l, d) => { const n = typeof v === 'number' ? v : num(v); if (n === null || !Number.isFinite(n)) return d; const f = 10 ** l[2]; return Math.round(clamp(n, l[0], l[1]) * f) / f; };
+
+/* ═══ 3. Normalisieren, Laden, Speichern ═══════════════════════════
+   Läuft beim Laden und beim Import. Fehlende Felder bekommen Standardwerte,
+   verschachtelte Objekte werden Feld für Feld übernommen.                 */
+const cleanId = (s) => String(s ?? '').replace(/[^\w-]/g, '').slice(0, 64);
+const str = (s, n) => (typeof s === 'string' ? s.slice(0, n) : '');
+const pick = (v, opts, d) => (Object.prototype.hasOwnProperty.call(opts, v) ? v : d);
+
+function normalize(raw) {
+  const d = blank();
+  raw = isObj(raw) ? raw : {};
+  const s = isObj(raw.settings) ? raw.settings : {};
+  for (const p of Object.keys(LIMITS)) setPath(d.settings, p, lim(getPath(s, p), LIMITS[p], getPath(d.settings, p)));
+  d.settings.order = s.order === 'BA' ? 'BA' : 'AB';
+  const c = d.settings.cab, dc = blank().settings.cab;
+  for (const k of ['A', 'B']) if (c[k].innerW >= c[k].outerW) c[k] = { ...dc[k] };
+  if (c.innerH >= c.outerH) { c.innerH = dc.innerH; c.outerH = dc.outerH; }
+  if (isObj(s.checked)) for (const k of Object.keys(MEASURE)) if (s.checked[k] === true) d.settings.checked[k] = true;
+
+  if (Array.isArray(raw.categories) && raw.categories.length) {
+    const seen = new Set();
+    const cats = raw.categories.filter(isObj).map((x) => {
+      const id = cleanId(x.id); if (!id || seen.has(id)) return null; seen.add(id);
+      const base = makeCat(START_CATS.find((a) => a[0] === id) || [id, 'Ohne Namen', 'fold', 'fold', 'normal', 4, 70, 25, 3, 30, 3]);
+      const o = { ...base, name: str(x.name, 60).trim() || base.name, group: pick(x.group, GROUPS, base.group), pref: pick(x.pref, PREFS, base.pref), use: pick(x.use, USES, base.use), est: x.est !== false };
+      for (const k of Object.keys(CAT_LIMITS)) o[k] = lim(x[k], CAT_LIMITS[k], base[k]);
+      return o;
+    }).filter(Boolean);
+    if (cats.length) d.categories = cats;
+  }
+  const catIds = new Set(d.categories.map((x) => x.id)), itemIds = new Set();
+  d.items = (Array.isArray(raw.items) ? raw.items : []).filter(isObj).map((x) => {
+    const id = cleanId(x.id), cat = cleanId(x.cat);
+    if (!id || itemIds.has(id)) return null; itemIds.add(id);
+    return { id, cat: catIds.has(cat) ? cat : d.categories[0].id, photo: cleanId(x.photo), name: str(x.name, 60), color: pick(x.color, COLORS, ''), note: str(x.note, 500), rare: x.rare === true };
+  }).filter(Boolean);
+
+  if (Array.isArray(raw.layouts) && raw.layouts.length) {
+    const seen = new Set();
+    const ls = raw.layouts.filter(isObj).map((x) => {
+      const l = newLayout(str(x.name, 60).trim() || 'Layout');
+      const id = cleanId(x.id); if (id && !seen.has(id)) l.id = id; seen.add(l.id);
+      const pos = isObj(x.pos) ? x.pos : {};
+      for (const p of PARTS) if (p.id in pos) l.pos[p.id] = typeof pos[p.id] === 'number' && Number.isFinite(pos[p.id]) ? pos[p.id] : null;
+      if (isObj(x.items)) for (const [k, z] of Object.entries(x.items)) l.items[cleanId(k)] = String(z);
+      if (isObj(x.rest)) for (const [k, m] of Object.entries(x.rest)) if (isObj(m)) {
+        const o = {}; for (const [z, n] of Object.entries(m)) if (Number.isFinite(n) && n > 0) o[z] = Math.floor(n);
+        l.rest[cleanId(k)] = o;
+      }
+      if (isObj(x.fit)) for (const [z, v] of Object.entries(x.fit)) if (v === true) l.fit[z] = true;
+      return l;
+    });
+    if (ls.length) d.layouts = ls;
+  }
+  d.active = d.layouts.some((l) => l.id === raw.active) ? raw.active : d.layouts[0].id;
+
+  const u = isObj(raw.ui) ? raw.ui : {}, one = (v, a, z) => (a.includes(v) ? v : z);
+  Object.assign(d.ui, {
+    theme: one(u.theme, ['auto', 'light', 'dark'], 'auto'), view: one(u.view, ['schrank', 'packliste', 'vergleich', 'einstellungen'], 'schrank'),
+    mode: one(u.mode, ['kleidung', 'teile'], 'kleidung'), show: one(u.show, ['AB', 'A', 'B'], 'AB'), reach: u.reach !== false, dims: u.dims === true,
+    status: one(u.status, ['open', 'done', 'all'], 'open'), cat: catIds.has(u.cat) ? u.cat : '', panel: u.panel === true, series: u.series !== false,
+    lastCat: catIds.has(u.lastCat) ? u.lastCat : '', sub: one(u.sub, ['masse', 'kategorien', 'daten'], 'masse'), compare: Array.isArray(u.compare) ? u.compare.map(cleanId) : [],
+  });
+  const m = isObj(raw.meta) ? raw.meta : {};
+  d.meta.lastExport = Number.isFinite(m.lastExport) ? m.lastExport : 0;
+  d.meta.dirty = Number.isFinite(m.dirty) ? m.dirty : 0;
+  for (const l of d.layouts) fixPositions(l, d.settings);
+  tidy(d);
+  return d;
+}
+
+/* Zuordnungen ohne Ziel entfernen, Restanzahlen auf den Bestand kürzen. */
+function tidy(st) {
+  const cats = Object.fromEntries(st.categories.map((c) => [c.id, c])), items = new Set(st.items.map((i) => i.id));
+  for (const l of st.layouts) {
+    for (const [i, z] of Object.entries(l.items)) if (!items.has(i) || !zoneExists(z, l, st.settings)) delete l.items[i];
+    for (const [c, m] of Object.entries(l.rest)) {
+      if (!cats[c]) { delete l.rest[c]; continue; }
+      let left = cats[c].rest;
+      for (const z of Object.keys(m)) {
+        if (!zoneExists(z, l, st.settings)) { delete m[z]; continue; }
+        m[z] = Math.min(m[z], left); left -= m[z];
+        if (!m[z]) delete m[z];
+      }
+      if (!Object.keys(m).length) delete l.rest[c];
+    }
+    for (const z of Object.keys(l.fit)) if (!zoneExists(z, l, st.settings)) delete l.fit[z];
+  }
+  if (!st.layouts.some((l) => l.id === st.active)) st.active = st.layouts[0].id;
+}
+
+let S, storageOk = true;
+function load() {
+  let raw = null;
+  try { raw = JSON.parse(localStorage.getItem(KEY)); } catch (e) { raw = null; }
+  S = normalize(raw);
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); storageOk = true; } catch (e) {
+    if (storageOk) toast('Speichern fehlgeschlagen. Der Browser-Speicher ist voll oder gesperrt.');
+    storageOk = false;
+  }
+}
+
+/* Rückgängig: ganze Schnappschüsse ohne Fotos, Ansicht und Export-Datum. */
+const HIST = ['settings', 'categories', 'items', 'layouts', 'active'], HIST_MAX = 60;
+const undoStack = [], redoStack = [];
+const snap = () => JSON.stringify(Object.fromEntries(HIST.map((k) => [k, S[k]])));
+function commit(fn) {
+  const before = snap();
+  fn();
+  tidy(S);
+  if (snap() === before) { renderAll(); return false; }
+  undoStack.push(before); if (undoStack.length > HIST_MAX) undoStack.shift();
+  redoStack.length = 0;
+  S.meta.dirty++;
+  save(); renderAll();
+  return true;
+}
+function travel(from, to) {
+  if (!from.length) return;
+  to.push(snap());
+  Object.assign(S, JSON.parse(from.pop()));
+  sel.clear(); save(); renderAll();
+}
+const undo = () => travel(undoStack, redoStack), redo = () => travel(redoStack, undoStack);
+function setUi(o) { Object.assign(S.ui, o); save(); renderAll(); }
+
+const cur = () => S.layouts.find((l) => l.id === S.active) || S.layouts[0];
+const catOf = (id) => S.categories.find((c) => c.id === id);
+const itemOf = (id) => S.items.find((i) => i.id === id);
+const photosOf = (cat) => S.items.filter((i) => i.cat === cat).length;
+const restUsed = (L, cat) => Object.values(L.rest[cat] || {}).reduce((a, b) => a + b, 0);
+const restOpen = (L, c) => Math.max(0, c.rest - restUsed(L, c.id));
+const openCount = (L) => S.items.filter((i) => !L.items[i.id]).length + S.categories.reduce((a, c) => a + restOpen(L, c), 0);
+const itemName = (i) => i.name || (catOf(i.cat) || {}).name || 'Teil';
+
+/* ═══ 4. Fotos (IndexedDB) ═════════════════════════════════════════ */
+let dbp = null;
+const photoURL = new Map(), photoSize = new Map();
+function db() {
+  return dbp || (dbp = new Promise((ok, no) => {
+    const r = indexedDB.open(KEY, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('photos', { keyPath: 'id' });
+    r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); r.onblocked = () => no(new Error('blocked'));
+  }));
+}
+async function tx(mode, fn) {
+  const d = await db();
+  return new Promise((ok, no) => {
+    const t = d.transaction('photos', mode), q = fn(t.objectStore('photos'));
+    t.oncomplete = () => ok(q && q.result); t.onerror = t.onabort = () => no(t.error || new Error('abort'));
+  });
+}
+function cachePhoto(p) {
+  if (photoURL.has(p.id)) URL.revokeObjectURL(photoURL.get(p.id));
+  photoURL.set(p.id, URL.createObjectURL(p.blob)); photoSize.set(p.id, p.blob.size);
+}
+async function putPhotos(list) {
+  if (!list.length) return;
+  await tx('readwrite', (s) => { list.forEach((p) => s.put(p)); });
+  list.forEach(cachePhoto);
+}
+async function loadPhotos() {
+  try {
+    const all = await tx('readonly', (s) => s.getAll());
+    const used = new Set(S.items.map((i) => i.photo));
+    /* Verwaiste Fotos erst nach einem Tag löschen: Rückgängig in einem anderen Tab könnte sie noch brauchen. */
+    const old = all.filter((p) => !used.has(p.id) && Date.now() - (p.t || 0) > 864e5);
+    all.filter((p) => !old.includes(p)).forEach(cachePhoto);
+    if (old.length) await tx('readwrite', (s) => { old.forEach((p) => s.delete(p.id)); });
+  } catch (e) { toast('Fotos sind in diesem Browser nicht verfügbar (IndexedDB gesperrt).'); }
+}
+/* Auf 400 px lange Seite verkleinern, JPEG 0,7. */
+async function shrink(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error('decode')); img.src = url; });
+    const k = Math.min(1, 400 / Math.max(img.naturalWidth, img.naturalHeight));
+    const cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.round(img.naturalWidth * k)); cv.height = Math.max(1, Math.round(img.naturalHeight * k));
+    const g = cv.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height);
+    return await new Promise((ok, no) => cv.toBlob((b) => (b ? ok(b) : no(new Error('encode'))), 'image/jpeg', 0.7));
+  } finally { URL.revokeObjectURL(url); }
+}
+
+/* ═══ 5. Geometrie und Füllstand ═══════════════════════════════════ */
+const wallCm = (cab, set = S.settings) => (set.cab[cab].outerW - set.cab[cab].innerW) / 2;
+/* Höhe des Innenbodens über dem Zimmerboden: Außenhöhe minus Innenhöhe minus Deckplatte. */
+const base = (set = S.settings) => Math.max(0, set.cab.outerH - set.cab.innerH - wallCm('A', set));
+const partH = (p, set = S.settings) => ({ shelf: set.size.shelfT, drawer: set.size.drawerH, tray: set.size.trayH, rail: 2 * RAIL_R })[p.type];
+/* Belegter Bereich [unten, oben] eines Teils in Höhe y */
+const span = (p, y, set = S.settings) => (p.type === 'rail' ? [y - RAIL_R, y + set.size.railGap] : [y, y + partH(p, set)]);
+const EPS = 0.01;
+function isFree(L, id, y, set = S.settings) {
+  const p = PART[id], [a, b] = span(p, y, set);
+  if (a < -EPS || b > set.cab.innerH + EPS) return false;
+  return PARTS.every((q) => {
+    if (q.id === id || q.cab !== p.cab || L.pos[q.id] == null) return true;
+    const [c, d] = span(q, L.pos[q.id], set);
+    return b <= c + EPS || a >= d - EPS;
+  });
+}
+/* Nächstes freies Loch zur Wunschhöhe, null wenn nichts frei ist. */
+function freeSpot(L, id, y, set = S.settings) {
+  let best = null;
+  for (let k = 0; k * set.cab.hole <= set.cab.innerH; k++) {
+    const h = r2(k * set.cab.hole);
+    if ((best === null || Math.abs(h - y) < Math.abs(best - y)) && isFree(L, id, h, set)) best = h;
+  }
+  return best;
+}
+/* Nach geänderten Maßen alles neu einrasten. Liefert die Namen verschobener Teile. */
+function fixPositions(L, set = S.settings) {
+  const want = { ...L.pos }, moved = [];
+  const order = PARTS.filter((p) => want[p.id] != null).sort((a, b) => want[a.id] - want[b.id]);
+  order.forEach((p) => { L.pos[p.id] = null; });
+  for (const p of order) { L.pos[p.id] = freeSpot(L, p.id, want[p.id], set); if (L.pos[p.id] !== want[p.id]) moved.push(p.name); }
+  return moved;
+}
+function zoneExists(z, L, set = S.settings) {
+  if (z === 'floorA' || z === 'floorB') return true;
+  const [id, i] = String(z).split('.'), p = PART[id];
+  if (!p || L.pos[id] == null) return false;
+  return p.type === 'tray' ? /^\d+$/.test(i || '') && +i < set.size.compartments : i === undefined;
+}
+/* Alle Zonen eines Layouts, je Korpus von oben nach unten.
+   surface: Auflagehöhe, clear: lichte Höhe darüber, free: Platz unter der Stange. */
+function zonesOf(L) {
+  const out = [], set = S.settings;
+  for (const cab of set.order) {
+    const ps = PARTS.filter((p) => p.cab === cab && L.pos[p.id] != null).sort((a, b) => L.pos[b.id] - L.pos[a.id]);
+    const bottom = (p) => (p.type === 'rail' ? L.pos[p.id] - RAIL_R : L.pos[p.id]);
+    ps.forEach((p, i) => {
+      const y = L.pos[p.id], above = ps[i - 1], below = ps[i + 1], h = partH(p);
+      const z = { id: p.id, part: p.id, cab, kind: p.type, name: p.name, y, h, surface: y + h };
+      if (p.type === 'rail') {
+        z.free = y - (below ? (below.type === 'rail' ? L.pos[below.id] + set.size.railGap : L.pos[below.id] + partH(below)) : 0);
+        z.cap = set.cab[cab].innerW;
+      } else if (p.type === 'shelf') {
+        z.clear = (above ? bottom(above) : set.cab.innerH) - z.surface; z.cap = set.cab[cab].innerW;
+        z.rail = above && above.type === 'rail' ? above.id : null;
+      } else if (p.type === 'drawer') z.cap = set.cap['drawer' + cab];
+      if (p.type === 'tray') {
+        for (let k = 0; k < set.size.compartments; k++) out.push({ ...z, id: `${p.id}.${k}`, kind: 'comp', idx: k, name: `Gürtelfach ${k + 1}`, cap: set.cap.comp });
+      } else out.push(z);
+    });
+    const low = ps[ps.length - 1], clear = low ? bottom(low) : set.cab.innerH;
+    out.push({ id: 'floor' + cab, part: null, cab, kind: 'floor', name: 'Schrankboden ' + cab, y: 0, h: 0, surface: 0, clear, cap: set.cab[cab].innerW, rail: low && low.type === 'rail' ? low.id : null });
+  }
+  return out;
+}
+/* Inhalt einer Zone, gruppiert nach Kategorie */
+function contentOf(L, zid) {
+  const by = {};
+  for (const i of S.items) if (L.items[i.id] === zid) (by[i.cat] || (by[i.cat] = [])).push(i);
+  return S.categories.map((cat) => { const items = by[cat.id] || [], rest = (L.rest[cat.id] || {})[zid] || 0; return { cat, items, rest, n: items.length + rest }; }).filter((g) => g.n);
+}
+/* Stapel einer Gruppe: wie viele pro Stapel, wie viele Stapel, Höhe des höchsten */
+function stackOf(g, limit) {
+  const per = Math.max(1, Math.floor(Math.min(g.cat.foldMax, limit) / g.cat.foldH + EPS));
+  const stacks = Math.ceil(g.n / per);
+  return { per, stacks, height: Math.min(g.n, per) * g.cat.foldH, width: stacks * g.cat.foldW };
+}
+/* Füllstand und Warnungen. level: warn = passt nicht, hint = nur Hinweis. */
+function zoneInfo(L, z) {
+  const groups = contentOf(L, z.id), warns = [];
+  const add = (level, code, short, text) => warns.push({ level, code, short, text });
+  let used = 0;
+  if (z.kind === 'rail') {
+    groups.forEach((g) => { g.size = g.n * g.cat.hangW; used += g.size; });
+    if (used > z.cap + EPS) add('warn', 'full', 'zu voll', `Stange überfüllt: ${f1(used - z.cap)} cm zu viel.`);
+    groups.forEach((g) => {
+      if (g.cat.hangL > z.free + EPS) add('warn', 'long', 'zu lang', `${g.cat.name}: ${f1(g.cat.hangL)} cm lang, unter der Stange sind nur ${f1(z.free)} cm frei.`);
+      if (g.cat.pref !== 'hang') add('hint', 'pref', '', `${g.cat.name} gehört eigentlich nicht auf die Stange (${PREFS[g.cat.pref]}).`);
+    });
+  } else if (z.kind === 'shelf' || z.kind === 'floor') {
+    /* Hängendes ragt von oben in den Raum über dem Boden. */
+    const hung = z.rail ? Math.max(0, ...contentOf(L, z.rail).map((g) => g.cat.hangL)) : 0;
+    const under = z.rail ? L.pos[z.rail] - hung - z.surface : z.clear;
+    z.avail = Math.min(z.clear, hung && under > 0 ? under : z.clear);
+    let top = 0;
+    groups.forEach((g) => {
+      g.st = stackOf(g, L.fit[z.id] ? z.avail : Infinity); g.size = g.st.width; used += g.size; top = Math.max(top, g.st.height);
+      if (g.st.height > z.clear + EPS) add('warn', 'high', 'zu hoch', `${g.cat.name}: Stapel ${f1(g.st.height)} cm hoch, darüber sind nur ${f1(z.clear)} cm frei.`);
+      if (g.cat.pref === 'hang') add('hint', 'pref', '', `${g.cat.name} ist als hängend eingetragen und liegt hier.`);
+    });
+    if (used > z.cap + EPS) add('warn', 'full', 'zu voll', `Boden überfüllt: ${f1(used - z.cap)} cm zu viel.`);
+    if (hung && top > under + EPS && top <= z.clear + EPS) add('hint', 'touch', '', `Stapel (${f1(top)} cm) und hängende Teile (${f1(hung)} cm) können sich berühren.`);
+  } else {
+    groups.forEach((g) => { g.size = g.n * g.cat.units; used += g.size; if (g.cat.pref === 'hang') add('hint', 'pref', '', `${g.cat.name} ist als hängend eingetragen und liegt hier.`); });
+    if (used > z.cap + EPS) add('warn', 'full', 'zu voll', `${z.kind === 'comp' ? 'Fach' : 'Schublade'} überfüllt: ${f1(used - z.cap)} Einheiten zu viel.`);
+  }
+  const unit = z.kind === 'drawer' || z.kind === 'comp' ? 'Einh.' : 'cm';
+  return { z, groups, used, cap: z.cap, unit, warns, bad: warns.some((w) => w.level === 'warn'), text: `${f0(used)} von ${f0(z.cap)} ${unit}` };
+}
+const zoneName = (L, zid) => { const z = zonesOf(L).find((x) => x.id === zid); return z ? z.name : ''; };
+/* Leerer Schrankboden unter 3 cm ist keine Ablage */
+const usable = (i) => i.z.kind !== 'floor' || i.z.clear >= 3 || i.groups.length > 0;
+const infosOf = (L) => zonesOf(L).map((z) => zoneInfo(L, z)).filter(usable);
+
+/* ═══ 6. Zuordnen ══════════════════════════════════════════════════
+   Schlüssel: "i:TEIL", "r:KATEGORIE" (offene Restanzahl), "r:KATEGORIE:ZONE" */
+function tok(key) {
+  const [t, id, from] = key.split(':'), L = cur();
+  if (t === 'i') { const item = itemOf(id); return item && { key, item, cat: catOf(item.cat), n: 1, from: L.items[id] || null }; }
+  const cat = catOf(id); if (!cat) return null;
+  return { key, item: null, cat, from: from || null, n: from ? (L.rest[id] || {})[from] || 0 : restOpen(L, cat) };
+}
+const toks = (keys) => keys.map(tok).filter((t) => t && t.n);
+function applyMove(L, list, zone, qty) {
+  for (const t of list) {
+    if (t.item) { if (zone) L.items[t.item.id] = zone; else delete L.items[t.item.id]; continue; }
+    if (t.from === zone) continue;
+    const n = Math.min(qty ?? t.n, t.n), m = L.rest[t.cat.id] || (L.rest[t.cat.id] = {});
+    if (t.from) { m[t.from] -= n; if (m[t.from] <= 0) delete m[t.from]; }
+    if (zone) m[zone] = (m[zone] || 0) + n;
+  }
+}
+function moveTokens(keys, zone, qty) {
+  const list = toks(keys), n = list.reduce((a, t) => a + (t.item ? 1 : Math.min(qty ?? t.n, t.n)), 0);
+  if (!n) return;
+  const L = cur();
+  sel.clear();
+  if (commit(() => applyMove(L, list, zone, qty))) toast(`${plural(n, 'Teil', 'Teile')} ${zone ? 'nach ' + zoneName(L, zone) : 'wieder offen'}`, true);
+}
+/* Probeweise zuordnen, um die Füllung vorher zu zeigen */
+function preview(keys, zid) {
+  const L = cur(), t = { ...L, items: { ...L.items }, rest: JSON.parse(JSON.stringify(L.rest)) };
+  applyMove(t, toks(keys), zid);
+  const z = zonesOf(t).find((x) => x.id === zid);
+  return z && zoneInfo(t, z);
+}
+
+/* ═══ 7. Auto-Vorschlag ════════════════════════════════════════════ */
+function autoAssign(all) {
+  const L = cur(), set = S.settings, b = base();
+  if (all) { L.items = {}; L.rest = {}; }
+  const Z = zonesOf(L).filter((z) => z.kind !== 'floor' || z.clear >= 8);
+  Z.forEach((z) => { if (z.kind === 'shelf' || z.kind === 'floor') L.fit[z.id] = true; });
+  const height = (z) => b + (z.kind === 'drawer' || z.kind === 'comp' ? z.y + z.h / 2 : z.surface + 10);
+  /* Hängendes greift man am Stoff, also etwa 20 cm unter der Stange. */
+  const high = (z) => (z.kind === 'rail' ? b + z.y - 20 : b + z.surface) > set.reach;
+  /* Abstand zum Bereich Hüfte bis Brust */
+  const off = (z) => { const h = height(z); return h < 95 ? 95 - h : h > 140 ? h - 140 : 0; };
+  const near = (a, c) => off(a) - off(c), far = (a, c) => off(c) - off(a);
+  const ok = (z) => !zoneInfo(L, z).warns.some((w) => w.level === 'warn' || w.code === 'touch');
+
+  const groups = [];
+  for (const cat of S.categories) {
+    const open = S.items.filter((i) => i.cat === cat.id && !L.items[i.id]), rare = cat.use === 'rare', rest = restOpen(L, cat);
+    const g = (items, n, r) => { if (items.length + n) groups.push({ cat, items: items.map((i) => i.id), rest: n, rare: r }); };
+    g(open.filter((i) => !(rare || i.rare)), rare ? 0 : rest, false);
+    g(open.filter((i) => rare || i.rare), rare ? rest : 0, true);
+  }
+  const addRest = (g, z, n) => { const m = L.rest[g.cat.id] || (L.rest[g.cat.id] = {}); m[z.id] = (m[z.id] || 0) + n; if (!m[z.id]) delete m[z.id]; };
+  const fill = (g, z) => {
+    while (g.items.length) { L.items[g.items[0]] = z.id; if (!ok(z)) { delete L.items[g.items[0]]; return; } g.items.shift(); }
+    let lo = 0, hi = g.rest;
+    while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); addRest(g, z, mid); const good = ok(z); addRest(g, z, -mid); if (good) lo = mid; else hi = mid - 1; }
+    if (lo) { addRest(g, z, lo); g.rest -= lo; }
+  };
+  const whole = (g, z) => {
+    g.items.forEach((i) => { L.items[i] = z.id; }); if (g.rest) addRest(g, z, g.rest);
+    if (ok(z)) { g.items = []; g.rest = 0; return true; }
+    g.items.forEach((i) => { delete L.items[i]; }); if (g.rest) addRest(g, z, -g.rest);
+    return false;
+  };
+  const left = (g) => g.items.length + g.rest;
+  /* Erst eine Zone suchen, in die alles passt, sonst der Reihe nach füllen. */
+  const put = (g, zs) => { if (!left(g) || zs.some((z) => whole(g, z))) return; for (const z of zs) if (left(g)) fill(g, z); };
+
+  const rails = Z.filter((z) => z.kind === 'rail'), low = Z.filter((z) => !high(z));
+  const shelves = low.filter((z) => z.kind === 'shelf').sort(near), drawers = low.filter((z) => z.kind === 'drawer').sort(near);
+  const comps = low.filter((z) => z.kind === 'comp'), floors = low.filter((z) => z.kind === 'floor');
+  const rank = { often: 0, normal: 1, rare: 2 }, byUse = (a, c) => rank[a.cat.use] - rank[c.cat.use];
+  const daily = groups.filter((g) => !g.rare);
+
+  /* 1. Hängendes: Langes dorthin, wo unter der Stange am meisten Platz ist. */
+  daily.filter((g) => g.cat.pref === 'hang').sort((a, c) => c.cat.hangL - a.cat.hangL).forEach((g) => {
+    const dir = g.cat.hangL >= 90 ? -1 : 1;
+    put(g, rails.filter((z) => !high(z)).sort((a, c) => dir * (a.free - c.free)));
+  });
+  /* 2. Kleinteile in Fächer und Schubladen */
+  const plain = daily.filter((g) => g.cat.group !== 'sport');
+  plain.filter((g) => g.cat.pref === 'tray').forEach((g) => { put(g, [...comps.filter((z) => !contentOf(L, z.id).length), ...comps]); put(g, drawers); });
+  plain.filter((g) => g.cat.pref === 'drawer').sort(byUse).forEach((g) => put(g, [...drawers, ...shelves]));
+  /* 3. Gefaltetes, oft Genutztes zuerst auf die beste Höhe */
+  plain.filter((g) => g.cat.pref === 'fold').sort(byUse).forEach((g) => put(g, [...shelves, ...drawers, ...floors]));
+  /* 4. Sport: kleinster zusammenhängender Bereich in einem Korpus, der alles fasst */
+  const sport = daily.filter((g) => g.cat.group === 'sport' && g.cat.pref !== 'hang');
+  if (sport.length) {
+    const keep = { items: JSON.stringify(L.items), rest: JSON.stringify(L.rest), g: sport.map((g) => [[...g.items], g.rest]) };
+    const reset = () => { L.items = JSON.parse(keep.items); L.rest = JSON.parse(keep.rest); sport.forEach((g, i) => { g.items = [...keep.g[i][0]]; g.rest = keep.g[i][1]; }); };
+    let best = null;
+    for (const cab of 'AB') {
+      const seq = low.filter((z) => z.cab === cab && z.kind !== 'rail' && z.kind !== 'comp').sort((a, c) => c.y - a.y);
+      for (let i = 0; i < seq.length; i++) for (let j = i; j < seq.length; j++) {
+        const win = seq.slice(i, j + 1); sport.forEach((g) => put(g, win));
+        const score = sport.reduce((a, g) => a + left(g), 0) * 1e4 + win.length * 100 - win.reduce((a, z) => a + off(z), 0) / win.length;
+        if (!best || score < best.score) best = { score, win };
+        reset();
+      }
+    }
+    if (best) sport.forEach((g) => put(g, best.win));
+    sport.forEach((g) => put(g, [...shelves, ...drawers, ...floors].sort(far)));
+  }
+  /* 5. Selten Genutztes: über die Greifhöhe, sonst weit weg von der besten Höhe */
+  groups.filter((g) => g.rare).forEach((g) => {
+    if (g.cat.pref === 'hang') return put(g, [...rails.filter(high), ...rails.filter((z) => !high(z))]);
+    const flat = Z.filter((z) => z.kind === 'shelf' || z.kind === 'floor' || z.kind === 'drawer');
+    return put(g, [...flat.filter(high), ...flat.filter((z) => !high(z)).sort(far), ...(g.cat.pref === 'tray' ? comps : [])]);
+  });
+  return { open: groups.reduce((a, g) => a + left(g), 0), noHigh: groups.some((g) => g.rare) && !Z.some((z) => z.kind === 'shelf' && high(z)) };
+}
+
+/* ═══ 8. Schrank zeichnen (SVG, maßstabsgetreu) ════════════════════ */
+const tctx = document.createElement('canvas').getContext('2d');
+function tw(t, size, w = 500) { tctx.font = `${w} ${size}px system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif`; return tctx.measureText(t).width; }
+function cut(t, size, max, w) {
+  if (tw(t, size, w) <= max) return t;
+  let s = t; while (s.length > 1 && tw(s + '…', size, w) > max) s = s.slice(0, -1);
+  return s.length > 1 ? s.trim() + '…' : '';
+}
+const N = (n) => Math.round(n * 10) / 10;
+const rect = (x, y, w, h, cls, extra = '') => `<rect x="${N(x)}" y="${N(y)}" width="${N(Math.max(0, w))}" height="${N(Math.max(0, h))}" class="${cls}" ${extra}/>`;
+const line = (x1, y1, x2, y2, cls, extra = '') => `<line x1="${N(x1)}" y1="${N(y1)}" x2="${N(x2)}" y2="${N(y2)}" class="${cls}" ${extra}/>`;
+const text = (x, y, t, size, cls, extra = '') => `<text x="${N(x)}" y="${N(y)}" font-size="${size}" class="${cls}" ${extra}>${esc(t)}</text>`;
+/* Schild mit Hintergrund, vertikal auf cy zentriert */
+function tag(x, cy, t, warn, size = 11) {
+  const w = tw(t, size, 600) + 8, h = size + 5;
+  return { w, svg: rect(x, cy - h / 2, w, h, 'c-tag' + (warn ? ' warn' : ''), 'rx="3"') + text(x + 4, cy + size * 0.36, t, size, warn ? 't-w' : 't', 'font-weight="600"') };
+}
+
+/* o: { cabs, s (px je cm), detail, dims, reach, parts (Modus Einbauteile) } */
+function drawWardrobe(L, o) {
+  const set = S.settings, c = set.cab, s = o.s, b = base();
+  const gl = o.dims ? 22 : 0, gt = o.detail ? 20 : 2, gb = o.dims ? 22 : 2;
+  const infos = zonesOf(L).map((z) => zoneInfo(L, z));
+  const H = c.outerH * s, geo = { s, cabs: [], gt };
+  let x = gl + 1, out = '';
+  for (const cab of [...set.order].filter((k) => o.cabs.includes(k))) {
+    const W = c[cab].outerW * s, wall = wallCm(cab) * s, topT = wallCm('A') * s;
+    const g = { id: cab, x, w: W, l: x + wall, r: x + W - wall, top: gt + topT, bot: gt + topT + c.innerH * s };
+    geo.cabs.push(g);
+    const Y = (y) => g.top + (c.innerH - y) * s, iw = g.r - g.l;
+    if (o.detail) out += text(x + W / 2, 14, `Korpus ${cab}, ${f1(c[cab].outerW)} cm`, 12, 't-m', 'text-anchor="middle"');
+    out += rect(x, gt, W, H, 'c-body') + rect(g.l, g.top, iw, c.innerH * s, 'c-in');
+    if (o.detail) { /* Lochraster als gepunktete Linie an beiden Wänden */
+      const d = `stroke-dasharray="1.2 ${N(c.hole * s - 1.2)}" stroke-dashoffset="0.6"`;
+      out += line(g.l + 3, g.bot, g.l + 3, g.top, 'c-hole', d) + line(g.r - 3, g.bot, g.r - 3, g.top, 'c-hole', d);
+    }
+    const mine = infos.filter((i) => i.z.cab === cab);
+    let stuff = '', tags = '';
+    for (const i of mine) if (i.z.kind === 'rail') { const r = drawHang(i, g, Y, s, o); stuff += r.a; tags += r.b; }
+    for (const i of mine) if (i.z.kind === 'shelf' || i.z.kind === 'floor') { const r = drawStacks(i, g, Y, s, o); stuff += r.a; tags += r.b; }
+    out += o.parts ? `<g class="dimmed">${stuff}</g>` : stuff;
+    /* Einbauteile */
+    for (const p of PARTS) {
+      const y = L.pos[p.id]; if (p.cab !== cab || y == null) continue;
+      const h = partH(p) * s, top = p.type === 'rail' ? Y(y + RAIL_R) : Y(y + partH(p));
+      let m = '';
+      if (p.type === 'rail') m = rect(g.l, top, iw, h, 'c-rail', 'rx="2"');
+      else if (p.type === 'shelf') m = rect(g.l, top, iw, h, 'c-board');
+      else if (p.type === 'drawer') m = drawDrawer(mine.find((i) => i.z.id === p.id), g, top, h, o);
+      else m = drawTray(mine.filter((i) => i.z.part === p.id), g, top, h, o);
+      if (o.parts) {
+        const gh = Math.max(h, 30), t = tag(g.l + 8, top + h / 2, cut(tw(`${p.name}: ${f1(y)} cm`, 11, 600) > iw - 24 ? `${p.name}: ${f1(y)}` : `${p.name}: ${f1(y)} cm`, 11, iw - 20, 600), false);
+        m = `<g class="part" data-part="${p.id}">${m}${rect(g.l, top, iw, h, 'outline')}${rect(g.l, top + h / 2 - gh / 2, iw, gh, 'grip')}${t.svg}</g>`;
+      }
+      out += m;
+    }
+    if (o.detail && !o.parts) out += tags;
+    if (o.dims) out += drawDims(L, cab, g, Y, gt, H);
+    if (o.reach) {
+      const ry = gt + H - set.reach * s;
+      if (ry > gt) { out += line(x, ry, x + W, ry, 'reach'); if (o.detail) { const t = `Greifhöhe ${f0(set.reach)} cm`, w = tw(t, 11, 600) + 8; if (geo.cabs.length === 1) out += tag(g.r - w - (o.dims ? 26 : 2), ry, t, false).svg; } }
+    }
+    x += W;
+  }
+  const TW = x + 1, TH = gt + H + gb;
+  if (o.dims) out += line(8, gt, 8, gt + H, 'dim') + line(4, gt, 12, gt, 'dim') + line(4, gt + H, 12, gt + H, 'dim')
+    + `<g transform="translate(12 ${N(gt + H / 2)}) rotate(-90)">${rect(-30, -11, 60, 15, 'dim-bg')}${text(0, 0, `${f1(c.outerH)} cm`, 11, 't-a', 'text-anchor="middle"')}</g>`;
+  geo.w = TW; geo.h = TH; geo.b = b;
+  return { geo, svg: `<svg width="${N(TW)}" height="${N(TH)}" viewBox="0 0 ${N(TW)} ${N(TH)}" role="img" aria-label="Schrank, Layout ${esc(L.name)}">${out}<g id="${o.detail ? 'hl' : ''}"></g></svg>` };
+}
+const badgeText = (i, max) => {
+  const short = `${f0(i.used)}/${f0(i.cap)} cm`;
+  return [`${i.z.name}: ${i.text}`, `${i.z.name}: ${short}`].find((t) => tw(t, 11, 600) + 8 <= max) || short;
+};
+/* Füllschild plus ein rotes Schild je Warnung */
+function zoneTags(i, g, cy) {
+  const full = i.warns.some((w) => w.code === 'full'), extra = [...new Set(i.warns.filter((w) => w.level === 'warn').map((w) => w.short))];
+  const room = g.r - g.l - 16 - extra.reduce((a, t) => a + tw('! ' + t, 11, 600) + 11, 0);
+  let x = g.l + 8; const t = tag(x, cy, badgeText(i, room), full); let s = t.svg; x += t.w + 3;
+  for (const e of extra) { const w = tag(x, cy, '! ' + e, true); s += w.svg; x += w.w + 3; }
+  return s;
+}
+const run = (i, g, inner) => `<g data-run="${esc(i.z.id)}" data-cat="${esc(g.cat.id)}">${inner}</g>`;
+/* Foto als Ausschnitt; nested image schneidet mit "slice" selbst zu */
+const pic = (it, x, y, w, h) => (it && photoURL.has(it.photo) ? `<image href="${photoURL.get(it.photo)}" x="${N(x)}" y="${N(y)}" width="${N(w)}" height="${N(h)}" preserveAspectRatio="xMidYMid slice"/>`
+  : it && it.color ? `<rect x="${N(x)}" y="${N(y)}" width="${N(w)}" height="${N(h)}" fill="${COLORS[it.color][1]}"/>` : '');
+
+function drawHang(i, g, Y, s, o) {
+  const k = Math.min(1, i.z.cap / (i.used || 1)), ry = Y(i.z.y);
+  let x = g.l, a = '', b = '';
+  for (const gr of i.groups) {
+    const w = gr.cat.hangW * k * s, len = Math.min(gr.cat.hangL, i.z.free) * s, top = ry + Math.min(5 * s, len / 3), x0 = x, bottom = ry + len;
+    let m = '';
+    for (let n = 0; n < gr.n; n++, x += w) {
+      m += line(x + w / 2, ry, x + w / 2, top, 'c-hook') + rect(x, top, w, bottom - top, `g-${gr.cat.group} cloth`, `rx="${N(Math.min(2, w / 3))}"`);
+      const it = gr.items[n]; if (it) m += pic(it, x + 0.5, top + 2, w - 1, (bottom - top) * 0.5);
+    }
+    if (gr.cat.hangL > i.z.free + EPS) m += line(x0, bottom - 1, x, bottom - 1, 'c-bad');
+    a += run(i, gr, m);
+    const label = `${gr.cat.name} ${gr.n}`, rw = x - x0, ly = top + (bottom - top) * 0.72;
+    if (tw(label, 11, 600) + 10 <= rw) { const t = tag(0, 0, label, false); b += `<g transform="translate(${N(x0 + (rw - t.w) / 2)} ${N(ly)})">${t.svg}</g>`; }
+    else if (rw >= 15) { const t = tag(0, 0, cut(label, 11, (bottom - top) * 0.6, 600), false); b += `<g transform="translate(${N(x0 + rw / 2)} ${N(ly + t.w / 2)}) rotate(-90)">${t.svg}</g>`; }
+  }
+  return { a, b: b + zoneTags(i, g, ry) };
+}
+function drawStacks(i, g, Y, s, o) {
+  const k = Math.min(1, i.z.cap / (i.used || 1)), y0 = Y(i.z.surface), clear = i.z.clear * s;
+  let x = g.l, a = '', b = '';
+  for (const gr of i.groups) {
+    const w = gr.cat.foldW * k * s, lh = gr.cat.foldH * s, x0 = x;
+    let left = gr.n, idx = 0, m = '', high = 0;
+    for (let st = 0; st < gr.st.stacks; st++, x += w) {
+      const n = Math.min(gr.st.per, left); left -= n;
+      for (let j = 0; j < n; j++, idx++) {
+        const top = (j + 1) * lh; if (top > clear + 0.5) continue;
+        m += rect(x + 1, y0 - top, w - 2, lh, `g-${gr.cat.group} cloth`, `rx="${N(Math.min(3, lh / 3))}"`);
+        const it = gr.items[idx]; if (it) m += pic(it, x + w * 0.12, y0 - top + 0.8, w * 0.76, Math.max(1, lh - 1.6));
+        high = Math.max(high, top);
+      }
+      if (n * lh > clear + 0.5) m += line(x + 1, y0 - clear + 2, x + w - 1, y0 - clear + 2, 'c-bad');
+    }
+    /* Passt schon die erste Lage nicht, bleibt der Block trotzdem sichtbar. */
+    if (!high) { high = Math.min(clear, lh); m += rect(x0 + 1, y0 - high, x - x0 - 2, high, `g-${gr.cat.group}`); }
+    a += run(i, gr, m);
+    const rw = x - x0, label = cut(`${gr.cat.name} ${gr.n}`, 11, rw - 10, 600);
+    if (label && rw > 24 && clear > 16) { const t = tag(0, 0, label, false), cy = clear - high > 17 ? y0 - high - 9 : y0 - Math.max(16, high / 2); b += `<g transform="translate(${N(x0 + (rw - t.w) / 2)} ${N(cy)})">${t.svg}</g>`; }
+  }
+  if (usable(i)) b += zoneTags(i, g, i.z.kind === 'floor' ? y0 + 1 : y0 + i.z.h * s / 2);
+  return { a, b };
+}
+/* Füllbalken, nach Kategorien geteilt */
+function fillBar(i, x, y, w, h) {
+  const k = w / Math.max(i.cap, i.used, 0.1); let s = rect(x, y, w, h, 'c-track');
+  for (const gr of i.groups) { s += run(i, gr, rect(x, y, gr.size * k, h, 'g-' + gr.cat.group)); x += gr.size * k; }
+  return s;
+}
+function drawDrawer(i, g, top, h, o) {
+  const x = g.l + 1, w = g.r - g.l - 2;
+  let s = rect(x, top + 0.5, w, h - 1, 'c-front', 'rx="1"');
+  if (!o.detail) return s + (i.bad ? rect(x, top + 1, w, h - 2, 'c-badbox') : '') + fillBar(i, x + 3, top + h - 6, w - 6, 3);
+  const bh = h < 40 ? 3 : h * 0.14, gapB = h < 40 ? 2.5 : 4;
+  s += fillBar(i, x + 6, top + h - bh - gapB, w - 12, bh);
+  if (i.bad) s += rect(x + 1, top + 1.5, w - 2, h - 3, 'c-badbox');
+  if (o.parts) return s;
+  const t1 = `${i.bad ? '! ' : ''}${i.z.name}: ${f0(i.used)}/${f0(i.cap)}`, t2 = i.groups.map((gr) => `${gr.cat.name} ${gr.n}`).join(', ');
+  s += text(x + 6, top + 11.5, cut(t1, 11, w - 12, 600), 11, i.bad ? 't-warn' : 't', 'font-weight="600" pointer-events="none"');
+  if (h > 28 && t2) s += text(x + 6, top + 22.5, cut(t2, 10.5, w - 12), 10.5, 't-m', 'pointer-events="none"');
+  return s;
+}
+function drawTray(list, g, top, h, o) {
+  const w = (g.r - g.l) / Math.max(1, list.length);
+  return list.map((i, n) => {
+    const x = g.l + n * w, k = Math.min(1, i.used / i.cap);
+    let s = rect(x + 0.5, top + 0.5, w - 1, h - 1, 'c-front'), fx = x + 1.5;
+    i.groups.forEach((gr) => { const fw = (w - 3) * gr.size / Math.max(i.cap, i.used); s += run(i, gr, rect(fx, top + h - 4, fw, 3, 'g-' + gr.cat.group)); fx += fw; });
+    if (i.bad) s += rect(x + 1, top + 1, w - 2, h - 2, 'c-badbox');
+    if (o.detail && !o.parts && k >= 0) {
+      const t = i.groups.length ? cut(i.groups[0].cat.name, 10, w - 6) : '';
+      s += text(x + w / 2, top + (h - 3) / 2 + 3.6, w > 46 && t ? t : `${f0(i.used)}/${f0(i.cap)}`, 10, i.bad ? 't-warn' : 't', 'text-anchor="middle" pointer-events="none"');
+    }
+    return s;
+  }).join('');
+}
+function drawDims(L, cab, g, Y, gt, H) {
+  const set = S.settings, ps = PARTS.filter((p) => p.cab === cab && L.pos[p.id] != null).sort((a, b) => L.pos[a.id] - L.pos[b.id]);
+  const x = g.r - 12; let y = 0, s = '';
+  const gap = (a, b) => {
+    const d = b - a; if (d < 2) return;
+    const y1 = Y(b), y2 = Y(a), t = f1(d), w = tw(t, 11, 600) + 6, m = (y1 + y2) / 2;
+    s += line(x, y1, x, y2, 'dim') + line(x - 4, y1 + 0.5, x + 4, y1 + 0.5, 'dim') + line(x - 4, y2 - 0.5, x + 4, y2 - 0.5, 'dim');
+    if (y2 - y1 > 14) s += rect(x - w + 8, m - 7, w, 14, 'dim-bg') + text(x - w + 11, m + 4, t, 11, 't-a', 'font-weight="600"');
+    else s += rect(x - w - 6, m - 7, w, 14, 'dim-bg') + text(x - w - 3, m + 4, t, 11, 't-a', 'font-weight="600"');
+  };
+  for (const p of ps) { const py = L.pos[p.id]; gap(y, py); y = p.type === 'rail' ? py : py + partH(p); }
+  gap(y, set.cab.innerH);
+  const by = gt + H + 12, t = `innen ${f1(set.cab[cab].innerW)} cm`;
+  return s + line(g.l, by, g.r, by, 'dim') + line(g.l, by - 4, g.l, by + 4, 'dim') + line(g.r, by - 4, g.r, by + 4, 'dim')
+    + rect((g.l + g.r) / 2 - tw(t, 11, 600) / 2 - 4, by - 8, tw(t, 11, 600) + 8, 16, 'dim-bg') + text((g.l + g.r) / 2, by + 4, t, 11, 't-a', 'text-anchor="middle" font-weight="600"');
+}
+
+/* ═══ 9. Ansichten ═════════════════════════════════════════════════ */
+const LUCIDE = { /* Lucide undo-2, redo-2, ISC-Lizenz */
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/>',
+  redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13"/>',
+};
+const ico = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LUCIDE[n]}</svg>`;
+const btn = (act, label, cls = '', data = '') => `<button type="button" class="btn ${cls}" data-act="${act}" ${data}>${label}</button>`;
+const toggle = (act, label, on, data = '') => `<button type="button" class="btn toggle" data-act="${act}" aria-pressed="${!!on}" ${data}>${label}</button>`;
+const seg = (act, opts, val, label, cls = '') => `<div class="seg ${cls}" role="group" aria-label="${esc(label)}">${opts.map(([v, t]) => `<button type="button" data-act="${act}" data-v="${esc(v)}" aria-pressed="${v === val}">${esc(t)}</button>`).join('')}</div>`;
+const VIEWS = { schrank: 'Schrank', packliste: 'Packliste', vergleich: 'Vergleich', einstellungen: 'Einstellungen' };
+let stageGeo = null, theme = '';
+const sel = new Set();
+
+function applyTheme() {
+  theme = S.ui.theme === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : S.ui.theme;
+  document.documentElement.dataset.theme = theme;
+  $('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--surface').trim();
+}
+/* Ein Feld meldet "change" mitten im Tippen auf den nächsten Knopf. Würde dann
+   sofort neu gezeichnet, verschwände der Knopf vor dem Klick. Also kurz warten. */
+let hold = false, pressed = false;
+function holdRender() { if (!hold) { hold = true; setTimeout(flushRender, 0); } }
+function flushRender() { if (hold && pressed) { setTimeout(flushRender, 30); return; } hold = false; renderAll(); }
+addEventListener('pointerdown', () => { pressed = true; }, true);
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { pressed = false; }, true);
+addEventListener('click', () => { hold = false; }, true);
+
+function renderAll() {
+  if (drag || hold) return;
+  const v = S.ui.view;
+  document.body.classList.toggle('no-panel', v !== 'schrank');
+  $('#topLine').innerHTML = `<button type="button" class="layout-btn" data-act="layouts"><b>${esc(cur().name)}</b><span>Layout wechseln oder verwalten</span></button>
+    <button type="button" class="btn icon" data-act="undo" aria-label="Rückgängig" ${undoStack.length ? '' : 'disabled'}>${ico('undo')}</button>
+    <button type="button" class="btn icon" data-act="redo" aria-label="Wiederholen" ${redoStack.length ? '' : 'disabled'}>${ico('redo')}</button>`;
+  $('#tabs').innerHTML = Object.entries(VIEWS).map(([k, t]) => `<button type="button" data-act="view" data-v="${k}" ${k === v ? 'aria-current="page"' : ''}>${t}</button>`).join('');
+  $('#panel').classList.toggle('hidden', v !== 'schrank');
+  ({ schrank: viewSchrank, packliste: viewPack, vergleich: viewCompare, einstellungen: viewSettings })[v]();
+  if (sheet) refreshSheet();
+}
+const barHTML = (i) => { const k = 100 / Math.max(i.cap, i.used, 0.1); return `<div class="bar">${i.groups.map((g) => `<i class="b-${g.cat.group}" style="width:${N(g.size * k)}%"></i>`).join('')}</div>`; };
+const warnHTML = (i) => i.warns.map((w) => `<span class="${w.level === 'warn' ? 'w-line' : 'h-line'}">${w.level === 'warn' ? 'Warnung' : 'Hinweis'}: ${esc(w.text)}</span>`).join('');
+
+function viewSchrank() {
+  const u = S.ui, L = cur(), parts = u.mode === 'teile', n = toMeasure().length;
+  const stale = S.items.length && S.meta.dirty > 0 && Date.now() - S.meta.lastExport > 14 * 864e5;
+  const notes = (n ? `<div class="note"><span class="grow">${plural(n, 'Maß', 'Maße')} nachmessen</span><button type="button" class="link" data-act="goto" data-v="masse">Anzeigen</button></div>` : '')
+    + (stale ? `<div class="note"><span class="grow">Daten liegen nur in diesem Browser. ${S.meta.lastExport ? 'Letztes Backup vor über 14 Tagen.' : 'Noch kein Backup.'}</span><button type="button" class="link" data-act="goto" data-v="daten">Exportieren</button></div>` : '');
+  $('#main').innerHTML = `
+    <div class="tools">
+      ${seg('mode', [['kleidung', 'Kleidung'], ['teile', 'Einbauteile']], u.mode, 'Was verschieben')}
+      ${btn('auto', 'Auto-Vorschlag')}
+      ${seg('show', [['AB', 'Beide'], ['A', 'A'], ['B', 'B']], u.show, 'Korpus anzeigen')}
+      ${toggle('dims', 'Maße', u.dims)}${toggle('reach', 'Greifhöhe', u.reach)}
+    </div>
+    <div class="notices">${notes}</div>
+    <div class="work"><div class="stage" id="stage"></div><div class="zones">
+      <h3>${parts ? 'Einbauteile' : 'Füllstand'}</h3>${parts ? partList(L) : infosOf(L).map((i) => `<button type="button" class="zone" data-act="zone" data-v="${esc(i.z.id)}">
+        <span class="zone-h"><b>${esc(i.z.name)}</b><span class="num ${i.bad ? 'w-line' : 'muted'}">${i.text}</span></span>${barHTML(i)}${warnHTML(i)}</button>`).join('')}
+    </div></div>`;
+  drawStage();
+  renderPanel();
+}
+const partList = (L) => PARTS.map((p) => `<button type="button" class="zone" data-act="part" data-v="${p.id}"><span class="zone-h"><b>${esc(p.name)}</b><span class="num muted">${L.pos[p.id] == null ? 'ausgebaut' : `${f1(L.pos[p.id])} cm`}</span></span></button>`).join('');
+function drawStage() {
+  const st = $('#stage'), u = S.ui, c = S.settings.cab; if (!st) return;
+  const cabs = u.show.split(''), cm = cabs.reduce((a, k) => a + c[k].outerW, 0);
+  let s = (st.clientWidth - 4 - (u.dims ? 22 : 0)) / cm;
+  if (wide()) s = Math.min(s, Math.max(2.4, (innerHeight - st.getBoundingClientRect().top - scrollY - (u.dims ? 64 : 44)) / c.outerH));
+  const r = drawWardrobe(cur(), { cabs, s, detail: true, dims: u.dims, reach: u.reach, parts: u.mode === 'teile' });
+  stageGeo = r.geo; st.innerHTML = r.svg;
+}
+
+/* Seitenleiste: Kleidung oder Ablage der ausgebauten Teile */
+function panelTokens() {
+  const L = cur(), u = S.ui, out = [];
+  for (const c of S.categories) {
+    if (u.cat && u.cat !== c.id) continue;
+    for (const i of S.items) if (i.cat === c.id) { const z = L.items[i.id]; if (u.status === 'all' || (u.status === 'done') === !!z) out.push({ key: 'i:' + i.id, item: i, cat: c, n: 1, zone: z }); }
+    if (u.status !== 'done') { const n = restOpen(L, c); if (n) out.push({ key: 'r:' + c.id, cat: c, n }); }
+    if (u.status !== 'open') for (const [z, n] of Object.entries(L.rest[c.id] || {})) out.push({ key: `r:${c.id}:${z}`, cat: c, n, zone: z });
+  }
+  return out;
+}
+const dot = (c) => (c ? `<i class="dot" style="background:${COLORS[c][1]}"></i> ` : '');
+const face = (t) => (t.item ? (photoURL.has(t.item.photo) ? `<img class="pic" src="${photoURL.get(t.item.photo)}" alt="" draggable="false">` : '<span class="pic small muted">kein Foto</span>') : `<span class="pic num">${f0(t.n)}</span>`);
+function tile(t, act, names) {
+  const name = t.item ? itemName(t.item) : t.cat.name, sub = t.zone ? names[t.zone] || '' : t.item ? '' : 'ohne Foto';
+  return `<button type="button" class="tile k-${t.cat.group}" data-act="${act}" data-tok="${esc(t.key)}" aria-pressed="${sel.has(t.key)}" aria-label="${esc(`${name}${t.item ? '' : `, ${t.n} Stück`}${sub ? ', ' + sub : ''}`)}">
+    ${face(t)}<span class="cap">${t.item ? dot(t.item.color) : ''}${esc(name)}</span>${sub ? `<span class="cap sub">${esc(sub)}</span>` : ''}</button>`;
+}
+let selecting = false;
+function renderPanel() {
+  const p = $('#panel'), u = S.ui, L = cur(), keep = $('.tiles', p), pos = keep ? [keep.scrollLeft, keep.scrollTop] : [0, 0];
+  const open = u.panel || wide();
+  p.className = `panel ${open ? '' : 'closed'}`;
+  if (u.mode === 'teile') {
+    const off = PARTS.filter((x) => L.pos[x.id] == null);
+    p.innerHTML = `<div class="panel-head"><button type="button" class="panel-toggle" data-act="panel" aria-expanded="${open}"><b>Ablage: ${plural(off.length, 'Teil', 'Teile')}</b><span>${wide() ? 'Ausgebaute Einbauteile' : open ? 'Einklappen' : 'Ausklappen'}</span></button></div>
+      <div class="panel-body"><p class="muted small" style="margin-bottom:8px">Zum Ausbauen ein Einbauteil hierher ziehen. Zum Einbauen zurück in seinen Korpus ziehen.</p>
+      <div class="parts-tray">${off.map((x) => `<button type="button" class="part-tile" data-act="part" data-v="${x.id}" data-part="${x.id}">${esc(x.name)}<br><span class="muted small">nur Korpus ${x.cab}</span></button>`).join('')}</div></div>`;
+    return;
+  }
+  for (const k of [...sel]) { const t = tok(k); if (!t || !t.n) sel.delete(k); }
+  const list = panelTokens(), names = Object.fromEntries(zonesOf(L).map((z) => [z.id, z.name])), n = openCount(L);
+  const none = !S.items.length && !S.categories.some((c) => c.rest);
+  p.innerHTML = `<div class="panel-head"><button type="button" class="panel-toggle" data-act="panel" aria-expanded="${open}"><b>Kleidung</b><span>${f0(n)} offen${wide() ? '' : open ? ', einklappen' : ', ausklappen'}</span></button>
+      ${btn('rests', 'Anzahl')}${btn('add', 'Hinzufügen', 'primary')}</div>
+    <div class="panel-body">
+      <div class="filters"><select data-change="cat" aria-label="Kategorie filtern"><option value="">Alle Kategorien</option>${S.categories.map((c) => `<option value="${esc(c.id)}" ${c.id === u.cat ? 'selected' : ''}>${esc(c.name)} (${f0(photosOf(c.id) + c.rest)})</option>`).join('')}</select>
+      ${seg('status', [['open', 'Offen'], ['done', 'Zugeordnet'], ['all', 'Alle']], u.status, 'Status filtern')}</div>
+      ${list.length ? `<div class="row" style="margin-bottom:8px">${toggle('selecting', 'Auswählen', selecting)}${selecting || sel.size ? `${btn('selAll', 'Alle')}${btn('assign', `Zuordnen (${sel.size})`, 'primary', sel.size ? '' : 'disabled')}` : '<span class="muted small grow">Gedrückt halten und ziehen</span>'}</div>
+      <div class="tiles">${list.map((t) => tile(t, 'tile', names)).join('')}</div>`
+    : `<p class="muted" style="padding:6px 0 10px">${none ? 'Noch keine Kleidung. Füge Fotos hinzu oder trage unter „Anzahl“ ein, was du nicht einzeln fotografierst.' : u.status === 'open' ? 'Hier ist nichts mehr offen.' : 'Nichts gefunden.'}</p>`}
+    </div>`;
+  const t = $('.tiles', p); if (t) { t.scrollLeft = pos[0]; t.scrollTop = pos[1]; }
+}
+
+function viewPack() {
+  const L = cur(), infos = infosOf(L).filter((i) => i.groups.length);
+  const body = (gs) => gs.map((g) => `<div class="pack-cat"><span><b>${esc(g.cat.name)}</b>: ${f0(g.n)}${g.items.length && g.rest ? ` (${f0(g.items.length)} mit Foto, ${f0(g.rest)} ohne)` : ''}</span>
+    ${g.items.length ? `<div class="pack-pics">${g.items.map((i) => `<figure>${photoURL.has(i.photo) ? `<img src="${photoURL.get(i.photo)}" alt="">` : '<span class="ph"></span>'}<figcaption>${esc(itemName(i))}</figcaption></figure>`).join('')}</div>` : ''}</div>`).join('');
+  const open = S.categories.map((c) => { const items = S.items.filter((i) => i.cat === c.id && !L.items[i.id]), rest = restOpen(L, c); return { cat: c, items, rest, n: items.length + rest }; }).filter((g) => g.n);
+  $('#main').innerHTML = `<div class="page"><div class="row"><h2 class="grow">Packliste: ${esc(L.name)}</h2>${infos.length || open.length ? btn('print', 'Drucken', 'noprint') : ''}</div>
+    ${infos.map((i) => `<section class="pack"><div class="pack-h"><h3>${esc(i.z.name)}</h3><span class="muted small num">${i.text}</span></div>${warnHTML(i)}${body(i.groups)}</section>`).join('') || '<p class="note" style="margin-top:12px">Noch nichts zugeordnet. Ziehe in der Ansicht Schrank Kleidung auf eine Zone oder nutze den Auto-Vorschlag.</p>'}
+    ${open.length ? `<section class="pack"><div class="pack-h"><h3>Noch offen</h3></div>${body(open)}</section>` : ''}</div>`;
+}
+
+function viewCompare() {
+  const ids = S.ui.compare.filter((id) => S.layouts.some((l) => l.id === id)), list = ids.length ? S.layouts.filter((l) => ids.includes(l.id)) : S.layouts.slice(0, 2);
+  const m = $('#main');
+  m.innerHTML = `<h2>Layouts vergleichen</h2>
+    ${S.layouts.length < 2 ? `<p class="note" style="margin:10px 0">Es gibt nur ein Layout. Dupliziere es, um eine Variante zu bauen.</p>${btn('dup', 'Aktuelles Layout duplizieren', '', `data-v="${esc(cur().id)}"`)}`
+    : `<div class="chips" style="margin-top:8px">${S.layouts.map((l) => `<button type="button" class="chip" data-act="cmp" data-v="${esc(l.id)}" aria-pressed="${list.includes(l)}">${esc(l.name)}</button>`).join('')}</div>`}
+    <div class="cmp">${list.map((l) => `<section data-l="${esc(l.id)}"><h3>${esc(l.name)}</h3><div class="stage"></div></section>`).join('')}</div>`;
+  const c = S.settings.cab;
+  for (const l of list) {
+    const box = m.querySelector(`[data-l="${l.id}"]`), st = $('.stage', box), infos = infosOf(l), bad = infos.reduce((a, i) => a + i.warns.filter((w) => w.level === 'warn').length, 0);
+    st.innerHTML = drawWardrobe(l, { cabs: ['A', 'B'], s: Math.min(2.6, (st.clientWidth - 4) / (c.A.outerW + c.B.outerW)), detail: false, reach: S.ui.reach }).svg;
+    box.insertAdjacentHTML('beforeend', `<dl class="num"><div class="${bad ? 'over' : ''}"><dt>Warnungen</dt><dd>${f0(bad)}</dd></div><div><dt>Noch offen</dt><dd>${f0(openCount(l))}</dd></div>
+      ${infos.filter((i) => i.z.kind !== 'comp' || i.groups.length).map((i) => `<div class="${i.bad ? 'over' : ''}"><dt>${esc(i.z.name)}</dt><dd>${i.text}</dd></div>`).join('')}</dl>
+      <div style="margin-top:8px">${btn('use', l.id === S.active ? 'Im Schrank ansehen' : 'Dieses Layout öffnen', '', `data-v="${esc(l.id)}" style="width:100%"`)}</div>`);
+  }
+}
+
+/* ── Einstellungen ── */
+function setField(path, label, unit) {
+  const open = MEASURE[path] && !S.settings.checked[path], cap = path.startsWith('cap.');
+  return `<label class="set"><span>${esc(label)}</span><input type="text" inputmode="decimal" data-set="${path}" value="${esc(String(getPath(S.settings, path)).replace('.', ','))}"><span class="muted small">${unit}</span>
+    ${cap ? '<span class="est"><span class="badge">Schätzwert, anpassen</span></span>' : ''}</label>${open ? `<div class="row small muted" style="padding-bottom:8px"><span class="badge">nachmessen</span><span class="grow">${esc(MEASURE[path])}</span><button type="button" class="link" data-act="checked" data-v="${path}">Wert stimmt</button></div>` : ''}`;
+}
+function viewSettings() {
+  const u = S.ui, m = $('#main'), s = S.settings;
+  let h = '';
+  if (u.sub === 'masse') h = `
+    <section class="sec"><h2>Korpus</h2><p class="muted small">Felder mit „nachmessen“ sind Startwerte. Trage dein Maß ein oder bestätige den Wert.</p>
+      ${setField('cab.A.outerW', 'Korpus A, Breite außen', 'cm')}${setField('cab.A.innerW', 'Korpus A, Breite innen', 'cm')}
+      ${setField('cab.B.outerW', 'Korpus B, Breite außen', 'cm')}${setField('cab.B.innerW', 'Korpus B, Breite innen', 'cm')}
+      ${setField('cab.outerH', 'Höhe außen', 'cm')}${setField('cab.innerH', 'Nutzbare Innenhöhe', 'cm')}${setField('cab.depth', 'Tiefe', 'cm')}${setField('cab.hole', 'Lochraster', 'cm')}
+      <div class="field" style="margin-top:12px"><span class="lbl">Reihenfolge von links nach rechts</span>${seg('order', [['AB', 'A, dann B'], ['BA', 'B, dann A']], s.order, 'Reihenfolge')}</div></section>
+    <section class="sec"><h2>Einbauteile</h2><p class="muted small">Die Startpositionen im Layout „Ist-Zustand“ sind aus deinen Fotos geschätzt. Verschiebe sie in der Ansicht Schrank unter Einbauteile.</p>
+      ${setField('size.shelfT', 'Einlegeboden, Dicke', 'cm')}${setField('size.drawerH', 'Schublade, Fronthöhe', 'cm')}${setField('size.trayH', 'Gürtelschublade, Höhe', 'cm')}${setField('size.compartments', 'Gürtelschublade, Fächer', '')}${setField('size.railGap', 'Stange, Abstand nach oben', 'cm')}</section>
+    <section class="sec"><h2>Kapazität</h2><p class="muted small">1 Einheit entspricht etwa einem Paar Socken.</p>
+      ${setField('cap.drawerA', 'Schublade in Korpus A', 'Einh.')}${setField('cap.drawerB', 'Schublade in Korpus B', 'Einh.')}${setField('cap.comp', 'Fach der Gürtelschublade', 'Einh.')}</section>
+    <section class="sec"><h2>Anzeige</h2>${setField('reach', 'Greifhöhe ab Zimmerboden', 'cm')}
+      <div class="field" style="margin:12px 0 0"><span class="lbl">Farbschema</span>${seg('theme', [['auto', 'System'], ['light', 'Hell'], ['dark', 'Dunkel']], u.theme, 'Farbschema')}</div></section>`;
+  if (u.sub === 'kategorien') h = Object.entries(GROUPS).map(([g, t]) => `<section class="sec k-${g}"><div class="grp-h" style="margin:0"><i class="sw"></i><h2>${t}</h2></div><div class="list">${S.categories.filter((c) => c.group === g).map((c) => {
+    const n = photosOf(c.id);
+    return `<button type="button" class="item" data-act="catEdit" data-v="${esc(c.id)}"><span class="grow"><b>${esc(c.name)}</b><br><span class="muted small num">${f0(n + c.rest)} gesamt: ${f0(n)} mit Foto, ${f0(c.rest)} ohne</span></span>${c.est ? '<span class="badge">Schätzwerte</span>' : ''}</button>`;
+  }).join('') || '<p class="muted">Keine Kategorie in dieser Gruppe.</p>'}</div></section>`).join('') + `<div style="margin-top:12px">${btn('catNew', 'Kategorie hinzufügen', 'primary')}</div>`;
+  if (u.sub === 'daten') {
+    const pics = new Set(S.items.map((i) => i.photo).filter((p) => photoSize.has(p)));
+    h = `<section class="sec"><h2>Backup</h2><p class="note warn">Alle Daten liegen nur in diesem Browser. Löschst du die Browserdaten, sind sie weg. Exportiere regelmäßig.</p>
+      <p>Größe: ca. <b>${bytes(backupSize())}</b> (${plural(S.layouts.length, 'Layout', 'Layouts')}, ${plural(S.items.length, 'Teil', 'Teile')}, ${plural(pics.size, 'Foto', 'Fotos')})<br><span class="muted small">Letzter Export: ${S.meta.lastExport ? new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' }).format(S.meta.lastExport) : 'noch nie'}</span></p>
+      <div class="row">${btn('export', 'Backup exportieren', 'primary')}${btn('import', 'Backup importieren')}</div></section>
+      <section class="sec"><h2>Zurücksetzen</h2><p class="muted small">Löscht Layouts, Kleidung, Fotos und Einstellungen in diesem Browser.</p>${btn('reset', 'Alles löschen', 'danger')}</section>`;
+  }
+  m.innerHTML = `<div class="page">${seg('sub', [['masse', 'Maße'], ['kategorien', 'Kategorien'], ['daten', 'Backup']], u.sub, 'Bereich', 'full')}${h}</div>`;
+}
+
+/* ═══ 10. Sheet, Dialog, Toast ═════════════════════════════════════ */
+let sheet = null, askDone = null, toastT = 0, guard = false;
+/* Die Zurück-Taste schließt zuerst Dialog und Sheet. */
+function armBack() { if (!guard) { history.pushState({ pax: 1 }, ''); guard = true; } }
+addEventListener('popstate', () => {
+  guard = false;
+  if (askDone) { askDone(false); if (sheet) armBack(); } else if (sheet) sheet.back(); else history.back();
+});
+function setInert() {
+  const any = !!sheet || !!askDone;
+  for (const s of ['header.top', '.shell']) $(s).inert = any;
+  $('#sheetLayer').inert = !!askDone;
+  document.body.style.overflow = any ? 'hidden' : '';
+  document.body.classList.toggle('modal', any);
+}
+/* def: { title, body(), foot(), back(), after() }. Neu zeichnen ruft body() und foot() erneut auf. */
+function openSheet(def) {
+  const fresh = !sheet;
+  $('#toast').classList.add('hidden');
+  if (sheet && sheet.gone) sheet.gone();
+  sheet = { back: closeSheet, foot: () => '', ...def };
+  $('#sheetLayer').classList.remove('hidden');
+  $('#sheet').innerHTML = '<div class="sheet-head"><h2 id="sheetTitle"></h2><button type="button" class="link" data-act="sheetClose">Schließen</button></div><div class="sheet-body"></div><div class="sheet-foot"></div>';
+  if (fresh) sheet.from = document.activeElement;
+  hold = false;
+  refreshSheet(); setInert(); armBack(); $('#sheet').focus();
+}
+function refreshSheet() {
+  if (!sheet || hold) return;
+  const b = $('#sheet .sheet-body'), f = $('#sheet .sheet-foot'), y = b.scrollTop, a = document.activeElement, fid = a && a.id && b.contains(a) ? a.id : '';
+  const html = sheet.body(); if (html === null) { closeSheet(); return; }
+  $('#sheetTitle').textContent = typeof sheet.title === 'function' ? sheet.title() : sheet.title;
+  b.innerHTML = html; const foot = sheet.foot(); f.innerHTML = foot; f.classList.toggle('hidden', !foot); b.scrollTop = y;
+  if (fid && $('#' + fid)) $('#' + fid).focus();
+}
+function closeSheet() {
+  if (!sheet) return;
+  const s = sheet; sheet = null; if (s.gone) s.gone();
+  $('#sheetLayer').classList.add('hidden'); $('#sheet').innerHTML = ''; setInert();
+  if (s.from && s.from.isConnected) s.from.focus({ preventScroll: true });
+}
+function ask({ title, text: t, ok, danger, cancel = 'Abbrechen' }) {
+  return new Promise((done) => {
+    const back = document.activeElement;
+    askDone = (v) => { askDone = null; $('#askLayer').classList.add('hidden'); setInert(); if (back && back.isConnected) back.focus({ preventScroll: true }); done(v); };
+    $('#ask').innerHTML = `<div class="sheet-body"><h2 id="askTitle" style="margin-bottom:6px">${esc(title)}</h2><p>${esc(t)}</p></div><div class="sheet-foot">${btn('askNo', esc(cancel))}${btn('askYes', esc(ok), danger ? 'danger solid' : 'primary')}</div>`;
+    $('#askLayer').classList.remove('hidden'); setInert(); armBack(); $('#ask').focus();
+  });
+}
+function toast(msg, canUndo) {
+  const t = $('#toast');
+  t.innerHTML = `<span class="grow">${esc(msg)}</span>${canUndo ? '<button type="button" data-act="undo">Rückgängig</button>' : ''}`;
+  t.classList.remove('hidden'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), canUndo ? 5000 : 4000);
+}
+
+/* ═══ 11. Formulare ════════════════════════════════════════════════ */
+const stepper = (id, v, data) => `<span class="step"><button type="button" data-act="step" data-d="-1" ${data} aria-label="Weniger">−</button><input type="text" inputmode="numeric" id="${id}" value="${v}" ${data} data-step aria-label="Anzahl"><button type="button" data-act="step" data-d="1" ${data} aria-label="Mehr">+</button></span>`;
+const catChips = (act, val) => Object.entries(GROUPS).map(([g, t]) => { const cs = S.categories.filter((c) => c.group === g); return cs.length ? `<div class="grp k-${g}"><div class="grp-h small"><i class="sw"></i>${t}</div><div class="chips">${cs.map((c) => `<button type="button" class="chip" data-act="${act}" data-v="${esc(c.id)}" aria-pressed="${c.id === val}">${esc(c.name)}</button>`).join('')}</div></div>` : ''; }).join('');
+const colorChips = (val) => `<div class="chips">${Object.entries(COLORS).map(([k, [t]]) => `<button type="button" class="chip" data-act="fColor" data-v="${k}" aria-pressed="${k === val}">${dot(k)}${t}</button>`).join('')}</div>`;
+const sw = (act, label, on) => `<button type="button" class="switch" role="switch" data-act="${act}" aria-checked="${!!on}"><i></i><span>${label}</span></button>`;
+const details = (f) => `<div class="field"><label class="lbl" for="fName">Name (optional)</label><input type="text" id="fName" data-bind="name" maxlength="60" value="${esc(f.name)}"></div>
+  <div class="field"><span class="lbl">Farbe (optional)</span>${colorChips(f.color)}</div>
+  <div class="field"><label class="lbl" for="fNote">Notiz (optional)</label><textarea id="fNote" data-bind="note" maxlength="500">${esc(f.note)}</textarea></div>
+  ${sw('fRare', 'Selten genutzt (Saison, Ersatz)', f.rare)}`;
+
+/* ── Kleidung hinzufügen, auch in Serie ── */
+/* Ohne HTTPS oder localhost bleibt nur die Galerie. */
+const camOk = () => location.protocol !== 'file:' && isSecureContext;
+let form = null, picking = null, busy = false;
+const photoBtns = () => `<div class="row field">${btn('cam', 'Foto aufnehmen', form.item || form.drafts.length ? '' : 'primary', camOk() ? '' : 'disabled')}${btn('gal', 'Aus Galerie')}</div>${camOk() ? '' : '<p class="muted small field">Die Kamera braucht HTTPS oder localhost. Hier geht nur die Galerie.</p>'}`;
+function openAdd() {
+  form = { drafts: [], saved: [], cat: S.ui.lastCat, name: '', color: '', note: '', rare: false, src: '' };
+  const f = form;
+  openSheet({
+    title: 'Kleidung hinzufügen',
+    body: () => `${f.drafts.length ? `<div class="drafts">${f.drafts.map((d) => `<img src="${d.url}" alt="Neues Foto">`).join('')}</div>` : ''}${photoBtns()}
+      ${f.saved.length ? `<div class="field"><span class="lbl">${plural(f.saved.length, 'Teil', 'Teile')} gespeichert</span><div class="drafts saved">${f.saved.slice(-8).map((p) => `<img src="${photoURL.get(p) || ''}" alt="">`).join('')}</div></div>` : ''}
+      <div class="field"><span class="lbl">Kategorie (Pflicht)</span>${catChips('fCat', f.cat)}</div>
+      ${sw('series', 'Serienmodus: nach dem Speichern direkt das nächste Foto', S.ui.series)}
+      <details ${f.open ? 'open' : ''} data-details><summary style="min-height:44px;padding:10px 0">Name, Farbe, Notiz</summary>${details(f)}</details>`,
+    foot: () => btn('addSave', busy ? 'Speichert' : `${f.drafts.length > 1 ? `${f.drafts.length} Teile speichern` : 'Speichern'}${S.ui.series ? ' und weiter' : ''}`, 'primary', f.drafts.length && f.cat && !busy ? '' : 'disabled'),
+    back: async () => {
+      if (f.drafts.length && !await ask({ title: 'Foto verwerfen?', text: `${plural(f.drafts.length, 'Foto ist', 'Fotos sind')} noch nicht gespeichert.`, ok: 'Verwerfen', danger: true, cancel: 'Weiter bearbeiten' })) { armBack(); return; }
+      closeSheet();
+    },
+    gone: () => { f.drafts.forEach((d) => URL.revokeObjectURL(d.url)); f.drafts = []; form = null; renderAll(); },
+  });
+}
+async function saveAdd() {
+  const f = form; if (!f || busy || !f.drafts.length || !f.cat) return;
+  busy = true; refreshSheet();
+  const pics = f.drafts.map((d) => ({ id: uid(), blob: d.blob, t: Date.now() }));
+  try { await putPhotos(pics); } catch (e) { busy = false; refreshSheet(); toast('Foto konnte nicht gespeichert werden. Der Speicher ist voll oder gesperrt.'); return; }
+  busy = false;
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  S.ui.lastCat = f.cat;
+  f.drafts.forEach((d) => URL.revokeObjectURL(d.url)); f.drafts = [];
+  f.saved.push(...pics.map((p) => p.id));
+  const add = pics.map((p) => ({ id: uid(), cat: f.cat, photo: p.id, name: f.name.trim(), color: f.color, note: f.note.trim(), rare: f.rare }));
+  Object.assign(f, { name: '', color: '', note: '', rare: false });
+  commit(() => S.items.push(...add));
+  if (!S.ui.series) { closeSheet(); toast(`${plural(add.length, 'Teil', 'Teile')} gespeichert`, true); } else if (f.src && form === f) $(f.src === 'cam' ? '#camIn' : '#galIn').click();
+}
+async function gotPhotos(files) {
+  const f = form; if (!f || !files.length) return;
+  const list = f.item ? files.slice(0, 1) : files; let bad = 0;
+  for (const file of list) {
+    try { const blob = await shrink(file), d = { blob, url: URL.createObjectURL(blob) }; if (f.item && f.draft) URL.revokeObjectURL(f.draft.url); if (f.item) f.draft = d; else f.drafts.push(d); } catch (e) { bad++; }
+  }
+  if (form === f) refreshSheet();
+  if (bad) toast(`${plural(bad, 'Bild ist', 'Bilder sind')} für den Browser nicht lesbar.`);
+}
+
+/* ── Teil bearbeiten ── */
+function openItem(id) {
+  const it = itemOf(id); if (!it) return;
+  form = { item: id, draft: null, drafts: [], cat: it.cat, name: it.name, color: it.color, note: it.note, rare: it.rare };
+  const f = form;
+  openSheet({
+    title: 'Teil bearbeiten',
+    body: () => {
+      if (!itemOf(id)) return null;
+      const url = f.draft ? f.draft.url : photoURL.get(itemOf(id).photo), z = cur().items[id];
+      return `${url ? `<img class="photo-big" src="${url}" alt="Foto des Teils">` : '<p class="muted field">Zu diesem Teil fehlt das Foto.</p>'}${photoBtns()}
+        <div class="field row"><span class="grow"><span class="lbl">Platz in „${esc(cur().name)}“</span>${z ? esc(zoneName(cur(), z)) : 'noch offen'}</span>${btn('assignOne', 'Zuordnen', '', `data-v="i:${esc(id)}"`)}</div>
+        <div class="field"><span class="lbl">Kategorie</span>${catChips('fCat', f.cat)}</div>${details(f)}`;
+    },
+    foot: () => btn('itemDel', 'Löschen', 'danger') + btn('itemSave', 'Speichern', 'primary'),
+    gone: () => { if (f.draft) URL.revokeObjectURL(f.draft.url); form = null; },
+  });
+}
+async function saveItem() {
+  const f = form, it = f && itemOf(f.item); if (!it) return;
+  let photo = it.photo;
+  if (f.draft) { photo = uid(); try { await putPhotos([{ id: photo, blob: f.draft.blob, t: Date.now() }]); } catch (e) { toast('Foto konnte nicht gespeichert werden.'); return; } }
+  const o = { cat: f.cat, photo, name: f.name.trim(), color: f.color, note: f.note.trim(), rare: f.rare };
+  closeSheet(); commit(() => Object.assign(itemOf(f.item), o));
+}
+
+/* ── Zone ansehen ── */
+let zsel = new Set();
+function openZone(zid) {
+  zsel = new Set();
+  const info = () => { const L = cur(), z = zonesOf(L).find((x) => x.id === zid); return z && zoneInfo(L, z); };
+  openSheet({
+    zid, title: () => (info() ? info().z.name : ''),
+    body: () => {
+      const i = info(); if (!i) return null;
+      const flat = i.z.kind === 'shelf' || i.z.kind === 'floor';
+      for (const k of [...zsel]) { const t = tok(k); if (!t || !t.n || t.from !== zid) zsel.delete(k); }
+      return `<p class="num"><b>${i.text}</b>${flat ? `<span class="muted">, darüber ${f1(i.z.clear)} cm frei</span>` : i.z.kind === 'rail' ? `<span class="muted">, darunter ${f1(i.z.free)} cm frei</span>` : ''}</p>${barHTML(i)}${warnHTML(i)}
+        ${flat && i.groups.length ? sw('fit', 'Stapel niedriger bilden, damit sie darunter passen', cur().fit[zid]) : ''}
+        <div style="margin-top:14px">${i.groups.map((g) => `<div class="grp k-${g.cat.group}"><div class="grp-h"><i class="sw"></i>${esc(g.cat.name)}: ${f0(g.n)}</div>
+          ${g.items.length ? `<div class="grid">${g.items.map((it) => { const k = 'i:' + it.id; return `<button type="button" class="tile k-${g.cat.group}" data-act="zpick" data-tok="${esc(k)}" aria-pressed="${zsel.has(k)}" aria-label="${esc(itemName(it))}">${face({ item: it })}<span class="cap">${dot(it.color)}${esc(itemName(it))}</span></button>`; }).join('')}</div>` : ''}
+          ${g.rest ? `<div class="row" style="margin-top:6px"><span class="grow">Ohne Foto</span>${stepper('zr-' + g.cat.id, g.rest, `data-kind="zone" data-cat="${esc(g.cat.id)}" data-zone="${esc(zid)}"`)}</div>` : ''}</div>`).join('') || '<p class="muted">Leer. Ziehe Kleidung aus der Seitenleiste hierher.</p>'}</div>`;
+    },
+    foot: () => {
+      const i = info(); if (!i || !i.groups.length) return '';
+      return `${btn('zback', zsel.size ? `${f0(zsel.size)} zurück in die Seitenleiste` : 'Alles zurück in die Seitenleiste', '', `data-v="${esc(zid)}"`)}${btn('zmove', zsel.size ? 'Verschieben' : 'Alles verschieben', '', `data-v="${esc(zid)}"`)}${zsel.size === 1 ? btn('zedit', 'Bearbeiten') : ''}`;
+    },
+  });
+}
+const zoneKeys = (zid) => (zsel.size ? [...zsel] : contentOf(cur(), zid).flatMap((g) => [...g.items.map((i) => 'i:' + i.id), ...(g.rest ? [`r:${g.cat.id}:${zid}`] : [])]));
+
+/* ── Zone wählen, Alternative zum Ziehen ── */
+function openPicker(keys) {
+  const n = toks(keys).reduce((a, t) => a + t.n, 0); if (!n) return;
+  openSheet({
+    title: `${plural(n, 'Teil', 'Teile')} zuordnen`,
+    body: () => `<div class="list">${toks(keys).some((t) => t.from) ? '<button type="button" class="item" data-act="pick" data-v=""><b>Zurück in die Seitenleiste</b></button>' : ''}${infosOf(cur()).map((i) => {
+      const p = preview(keys, i.z.id), w = p.warns.filter((x) => x.level === 'warn');
+      return `<button type="button" class="item" data-act="pick" data-v="${esc(i.z.id)}"><span class="grow"><b>${esc(i.z.name)}</b><br><span class="small num ${p.bad ? 'w-line' : 'muted'}">dann ${p.text}${w.length ? ', ' + [...new Set(w.map((x) => x.short))].join(', ') : ''}</span></span></button>`;
+    }).join('')}</div>`,
+    keys,
+  });
+}
+/* Restanzahl ablegen: Menge bestimmen, vorbelegt mit dem, was passt */
+function dropTo(keys, zone) {
+  const list = toks(keys);
+  if (zone && list.length === 1 && !list[0].item && list[0].n > 1) return openQty(list[0], zone);
+  return moveTokens(keys, zone);
+}
+function openQty(t, zone) {
+  let fits = 0;
+  const L = cur(), z = zonesOf(L).find((x) => x.id === zone);
+  for (let n = t.n; n > 0 && !fits; n--) { const c = { ...L, rest: JSON.parse(JSON.stringify(L.rest)) }; applyMove(c, [t], zone, n); if (!zoneInfo(c, z).bad) fits = n; }
+  const q = { n: fits || t.n, max: t.n };
+  openSheet({
+    title: `${t.cat.name} nach ${z.name}`,
+    body: () => `<p class="field">${f0(t.n)} verfügbar, ${fits ? `${f0(fits)} passen ohne Warnung` : 'ohne Warnung passt keins'}.</p><div class="row">${stepper('qty', q.n, 'data-kind="qty"')}${btn('qtyAll', `Alle ${f0(t.n)}`)}</div>`,
+    foot: () => btn('qtyOk', `${f0(q.n)} zuordnen`, 'primary', q.n ? '' : 'disabled'), q, t, zone,
+  });
+}
+
+/* ── Restanzahlen ── */
+function openRests() {
+  openSheet({
+    title: 'Anzahl je Kategorie',
+    body: () => `<p class="muted small field">Gesamtzahl = fotografierte Teile + Anzahl ohne Foto. Trage hier ein, was du nicht einzeln fotografierst, zum Beispiel Socken.</p><div class="list">${S.categories.map((c) => { const n = photosOf(c.id); return `<div><span class="grow"><b>${esc(c.name)}</b><br><span class="muted small num">${f0(n)} mit Foto, ${f0(n + c.rest)} gesamt</span></span>${stepper('rs-' + c.id, c.rest, `data-kind="rest" data-cat="${esc(c.id)}"`)}</div>`; }).join('')}</div>`,
+  });
+}
+function setStep(el, v) {
+  v = clamp(Math.round(v || 0), 0, 999); const k = el.dataset.kind, cat = el.dataset.cat;
+  if (k === 'qty') { sheet.q.n = clamp(v, 0, sheet.q.max); refreshSheet(); }
+  if (k === 'rest') commit(() => { catOf(cat).rest = v; });
+  if (k === 'catform') { form.rest = v; refreshSheet(); }
+  if (k === 'zone') {
+    const z = el.dataset.zone, L = cur(), now = (L.rest[cat] || {})[z] || 0, max = now + restOpen(L, catOf(cat));
+    if (v > max) toast(`Mehr als ${f0(max)} sind nicht vorhanden. Die Anzahl änderst du unter „Anzahl“.`);
+    commit(() => { (L.rest[cat] || (L.rest[cat] = {}))[z] = Math.min(v, max); if (!L.rest[cat][z]) delete L.rest[cat][z]; });
+  }
+}
+
+/* ── Kategorie ── */
+function openCat(id) {
+  const c = id ? catOf(id) : { ...makeCat(['', '', 'fold', 'fold', 'normal', 4, 70, 25, 3, 30, 3]), name: '' };
+  form = { ...c, catId: id || '' };
+  const f = form, n = id ? photosOf(id) : 0;
+  const fld = (k, label, unit) => `<label class="set"><span>${label}</span><input type="text" inputmode="decimal" id="c-${k}" data-bind="${k}" value="${esc(String(f[k]).replace('.', ','))}"><span class="muted small">${unit}</span></label>`;
+  const est = f.est ? '<span class="badge">Schätzwert, anpassen</span>' : '';
+  openSheet({
+    title: id ? 'Kategorie bearbeiten' : 'Kategorie hinzufügen',
+    body: () => `<div class="field"><label class="lbl" for="cName">Name</label><input type="text" id="cName" data-bind="name" maxlength="60" value="${esc(f.name)}"></div>
+      <div class="field"><span class="lbl">Gruppe</span>${seg('cSet', Object.entries(GROUPS).map(([k, t]) => ['group:' + k, t]), 'group:' + f.group, 'Gruppe', 'full')}</div>
+      <div class="field"><span class="lbl">Gehört normalerweise auf oder in</span>${seg('cSet', Object.entries(PREFS).map(([k, t]) => ['pref:' + k, t]), 'pref:' + f.pref, 'Bevorzugter Platz', 'full')}</div>
+      <div class="field"><span class="lbl">Wie oft genutzt</span>${seg('cSet', Object.entries(USES).map(([k, t]) => ['use:' + k, t]), 'use:' + f.use, 'Nutzung', 'full')}</div>
+      <div class="field row"><span class="grow"><span class="lbl">Anzahl ohne Foto</span><span class="small muted">${f0(n)} mit Foto, ${f0(n + f.rest)} gesamt</span></span>${stepper('cRest', f.rest, 'data-kind="catform"')}</div>
+      <div class="grp"><div class="row"><h3 class="grow">Hängend</h3>${est}</div>${fld('hangW', 'Breite pro Teil', 'cm')}${fld('hangL', 'Länge ab Stange', 'cm')}</div>
+      <div class="grp"><div class="row"><h3 class="grow">Gefaltet</h3>${est}</div>${fld('foldW', 'Stapelbreite', 'cm')}${fld('foldH', 'Höhe pro Teil', 'cm')}${fld('foldMax', 'Maximale Stapelhöhe', 'cm')}</div>
+      <div class="grp"><div class="row"><h3 class="grow">Schublade und Fach</h3>${est}</div>${fld('units', 'Volumen pro Teil', 'Einh.')}</div>`,
+    foot: () => (id ? btn('catDel', 'Löschen', 'danger') : '') + btn('catSave', 'Speichern', 'primary'),
+    gone: () => { form = null; },
+  });
+}
+function saveCat() {
+  const f = form, name = f.name.trim(); if (!name) { toast('Die Kategorie braucht einen Namen.'); return; }
+  const o = { name, group: f.group, pref: f.pref, use: f.use };
+  const old = f.catId ? catOf(f.catId) : makeCat(['', '', 'fold', 'fold', 'normal', 4, 70, 25, 3, 30, 3]);
+  for (const k of Object.keys(CAT_LIMITS)) {
+    const v = num(f[k]); if (v === null) { toast('Bitte nur Zahlen in die Maßfelder eintragen.'); return; }
+    o[k] = lim(v, CAT_LIMITS[k], old[k]);
+  }
+  o.est = old.est && ['hangW', 'hangL', 'foldW', 'foldH', 'foldMax', 'units'].every((k) => o[k] === old[k]);
+  closeSheet();
+  commit(() => { if (f.catId) Object.assign(catOf(f.catId), o); else S.categories.push({ ...old, ...o, id: uid() }); });
+}
+async function delCat() {
+  const id = form.catId, c = catOf(id), n = photosOf(id);
+  if (S.categories.length < 2) { toast('Die letzte Kategorie bleibt.'); return; }
+  if (!n) {
+    if (!await ask({ title: `„${c.name}“ löschen?`, text: c.rest ? `${plural(c.rest, 'Teil', 'Teile')} ohne Foto in dieser Kategorie ${c.rest === 1 ? 'fällt' : 'fallen'} weg.` : 'Die Kategorie ist leer.', ok: 'Löschen', danger: true })) return;
+    closeSheet(); commit(() => { S.categories = S.categories.filter((x) => x.id !== id); }); toast('Kategorie gelöscht', true); return;
+  }
+  openSheet({
+    title: `„${c.name}“ löschen`,
+    body: () => `<p class="field">${plural(n, 'fotografiertes Teil gehört', 'fotografierte Teile gehören')} zu dieser Kategorie. Wohin damit?</p><div class="list">${S.categories.filter((x) => x.id !== id).map((x) => `<button type="button" class="item" data-act="catMove" data-v="${esc(x.id)}" data-from="${esc(id)}">Nach ${esc(x.name)}</button>`).join('')}<button type="button" class="item" data-act="catMove" data-v="" data-from="${esc(id)}"><span class="w-line" style="margin:0;font-size:15px">Teile mit löschen</span></button></div>`,
+  });
+}
+
+/* ── Einbauteil ── */
+function openPart(id) {
+  const p = PART[id];
+  openSheet({
+    title: p.name,
+    body: () => {
+      const L = cur(), y = L.pos[id], up = y == null ? null : nextSpot(L, id, 1), dn = y == null ? null : nextSpot(L, id, -1);
+      return y == null ? `<p>Ausgebaut. Passt nur in Korpus ${p.cab} (${f1(S.settings.cab[p.cab].outerW)} cm).</p>`
+        : `<p class="field num"><b>${f1(y)} cm</b> über dem Innenboden, ${f1(y + base())} cm über dem Zimmerboden</p><div class="row">${btn('partMove', 'Höher', '', `data-v="${id}" data-d="1" ${up === null ? 'disabled' : ''}`)}${btn('partMove', 'Tiefer', '', `data-v="${id}" data-d="-1" ${dn === null ? 'disabled' : ''}`)}</div>`;
+    },
+    foot: () => (cur().pos[id] == null ? btn('partIn', 'Einbauen', 'primary', `data-v="${id}"`) : btn('partOut', 'Ausbauen', '', `data-v="${id}"`)),
+  });
+}
+function nextSpot(L, id, dir) {
+  const set = S.settings, y = L.pos[id];
+  for (let k = Math.round(y / set.cab.hole) + dir; k >= 0 && k * set.cab.hole <= set.cab.innerH; k += dir) if (isFree(L, id, r2(k * set.cab.hole))) return r2(k * set.cab.hole);
+  return null;
+}
+function setPart(id, y) {
+  const L = cur(), gone = y === null ? zonesOf(L).filter((z) => z.part === id).reduce((a, z) => a + contentOf(L, z.id).reduce((b, g) => b + g.n, 0), 0) : 0;
+  if (commit(() => { L.pos[id] = y; })) toast(y === null ? `${PART[id].name} ausgebaut${gone ? `, ${plural(gone, 'Teil', 'Teile')} wieder offen` : ''}` : `${PART[id].name}: ${f1(y)} cm`, true);
+}
+
+/* ── Layouts ── */
+function openLayouts() {
+  openSheet({
+    title: 'Layouts',
+    body: () => `<div class="list">${S.layouts.map((l) => `<div><button type="button" class="layout-btn" data-act="use" data-v="${esc(l.id)}" style="min-height:56px"><b>${esc(l.name)}</b><span>${l.id === S.active ? 'Geöffnet' : `${f0(openCount(l))} offen`}</span></button>
+      <button type="button" class="link" data-act="ren" data-v="${esc(l.id)}">Umbenennen</button></div>`).join('')}</div>`,
+    foot: () => btn('layNew', 'Neu') + btn('dup', 'Duplizieren', '', `data-v="${esc(cur().id)}"`) + btn('layDel', 'Löschen', 'danger', S.layouts.length < 2 ? 'disabled' : ''),
+  });
+}
+function openName(title, val, done) {
+  form = { name: val };
+  const f = form;
+  openSheet({ title, body: () => `<label class="lbl" for="lName">Name</label><input type="text" id="lName" data-bind="name" maxlength="60" value="${esc(f.name)}">`, foot: () => btn('nameOk', 'Speichern', 'primary'), gone: () => { form = null; },
+    done: () => { const n = f.name.trim(); if (!n) { toast('Bitte einen Namen eintragen.'); return; } closeSheet(); done(n); } });
+  $('#lName').focus(); $('#lName').select();
+}
+const freeName = (n) => { let t = n, i = 2; while (S.layouts.some((l) => l.name === t)) t = `${n} ${i++}`; return t; };
+
+/* ── Auto-Vorschlag ── */
+function openAuto() {
+  const n = openCount(cur()), all = S.items.length + S.categories.reduce((a, c) => a + c.rest, 0);
+  openSheet({
+    title: 'Auto-Vorschlag',
+    body: () => (all ? `<p class="field">Verteilt Kleidung auf die Einbauteile, so wie sie jetzt stehen. Oft Genutztes kommt auf Hüft- bis Brusthöhe, Sport zusammen in einen Bereich, Kleinteile in Schubladen. Über ${f0(S.settings.reach)} cm landet nur selten Genutztes.</p><p class="muted small">Wie oft etwas genutzt wird, stellst du pro Kategorie oder Teil ein. Danach kannst du alles frei ändern.</p>` : '<p>Es gibt noch keine Kleidung zum Verteilen. Füge zuerst Fotos oder eine Anzahl hinzu.</p>'),
+    foot: () => (all ? btn('autoRun', `Nur Offenes verteilen (${f0(n)})`, '', n ? 'data-v=""' : 'disabled') + btn('autoRun', 'Alles neu verteilen', 'primary', 'data-v="1"') : ''),
+  });
+}
+
+/* ═══ 12. Backup ═══════════════════════════════════════════════════ */
+const backupState = () => ({ app: KEY, version: 1, exported: new Date().toISOString(), state: JSON.parse(snap()) });
+function backupSize() {
+  let n = new Blob([JSON.stringify(backupState())]).size + 14;
+  for (const p of new Set(S.items.map((i) => i.photo))) if (photoSize.has(p)) n += Math.ceil(photoSize.get(p) / 3) * 4 + p.length + 29;
+  return n;
+}
+const toDataURL = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(blob); });
+async function makeBackup() {
+  const used = new Set(S.items.map((i) => i.photo)), all = used.size ? (await tx('readonly', (s) => s.getAll())).filter((p) => used.has(p.id)) : [];
+  /* Stückweise zusammensetzen, damit kein einzelner Riesentext entsteht. */
+  const parts = [JSON.stringify(backupState()).slice(0, -1), ',"photos":{'];
+  for (let i = 0; i < all.length; i++) parts.push(`${i ? ',' : ''}${JSON.stringify(all[i].id)}:${JSON.stringify(await toDataURL(all[i].blob))}`);
+  parts.push('}}');
+  return new Blob(parts, { type: 'application/json' });
+}
+async function exportBackup() {
+  try {
+    const url = URL.createObjectURL(await makeBackup()), a = document.createElement('a'), d = new Date();
+    a.href = url; a.download = `pax-planer-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+    S.meta.lastExport = Date.now(); S.meta.dirty = 0; save(); renderAll(); toast('Backup erstellt');
+  } catch (e) { toast('Export fehlgeschlagen. Die Fotos sind nicht lesbar.'); }
+}
+function decodePhoto(u) {
+  const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(u); if (!m) return null;
+  try { const b = atob(m[2]), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return new Blob([a], { type: m[1] }); } catch (e) { return null; }
+}
+async function readImport(file) {
+  let raw; try { raw = JSON.parse(await file.text()); } catch (e) { raw = null; }
+  if (!isObj(raw) || raw.app !== KEY || !isObj(raw.state)) { toast('Das ist kein Backup des PAX-Planers.'); return; }
+  const st = normalize(raw.state), photos = [], used = new Set(st.items.map((i) => i.photo));
+  if (isObj(raw.photos)) for (const [k, u] of Object.entries(raw.photos)) { const id = cleanId(k), blob = used.has(id) && typeof u === 'string' ? decodePhoto(u) : null; if (blob) photos.push({ id, blob, t: Date.now() }); }
+  picking = { st, photos };
+  const when = new Date(raw.exported), rest = st.categories.reduce((a, c) => a + c.rest, 0);
+  openSheet({
+    title: 'Backup importieren',
+    body: () => `<div class="list num"><div><span class="grow">Layouts</span><b>${f0(st.layouts.length)}</b></div><div><span class="grow">Teile</span><b>${f0(st.items.length)}</b></div><div><span class="grow">Fotos</span><b>${f0(photos.length)}</b></div><div><span class="grow">Teile ohne Foto (Anzahl)</span><b>${f0(rest)}</b></div></div>
+      <p class="muted small field">${esc(file.name)}, ${bytes(file.size)}${isNaN(when) ? '' : ', exportiert am ' + new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' }).format(when)}</p>
+      <p class="small field"><b>Ersetzen:</b> Der jetzige Stand wird durch das Backup ersetzt.</p><p class="small"><b>Zusammenführen:</b> Teile, Kategorien und Layouts aus dem Backup kommen dazu. Deine Einstellungen bleiben.</p>`,
+    foot: () => btn('impGo', 'Ersetzen', 'danger', 'data-v="replace"') + btn('impGo', 'Zusammenführen', 'primary', 'data-v="merge"'),
+    gone: () => { picking = null; },
+  });
+}
+function mergeState(b) {
+  const map = {};
+  for (const c of b.categories) {
+    const same = S.categories.find((x) => x.id === c.id) || S.categories.find((x) => x.name === c.name && x.group === c.group);
+    if (same) { same.rest = Math.max(same.rest, c.rest); map[c.id] = same.id; } else { S.categories.push(c); map[c.id] = c.id; }
+  }
+  const have = new Set(S.items.map((i) => i.id));
+  for (const i of b.items) if (!have.has(i.id)) S.items.push({ ...i, cat: map[i.cat] });
+  for (const l of b.layouts) {
+    const rest = {}; for (const [c, m] of Object.entries(l.rest)) { const t = rest[map[c]] || (rest[map[c]] = {}); for (const [z, n] of Object.entries(m)) t[z] = (t[z] || 0) + n; }
+    const n = { ...l, rest }, old = S.layouts.find((x) => x.id === l.id);
+    /* Gleicher Inhalt ist schon da, auch aus einem früheren Import. Schlüssel sortiert, weil die Reihenfolge nichts bedeutet. */
+    const flat = (x) => JSON.stringify(x, (k, v) => (isObj(v) ? Object.fromEntries(Object.entries(v).sort(([a], [c]) => (a < c ? -1 : 1))) : v));
+    const same = (x) => flat([x.pos, x.items, x.rest, x.fit]) === flat([n.pos, n.items, n.rest, n.fit]);
+    if (S.layouts.some((x) => (x.id === n.id || x.name.startsWith(n.name)) && same(x))) continue;
+    if (old) n.id = uid();
+    n.name = freeName(S.layouts.some((x) => x.name === n.name) ? `${n.name} (Import)` : n.name);
+    fixPositions(n); S.layouts.push(n);
+  }
+}
+async function runImport(mode) {
+  const p = picking; if (!p) return;
+  if (mode === 'replace' && !await ask({ title: 'Jetzigen Stand ersetzen?', text: 'Layouts, Kleidung und Einstellungen werden durch das Backup ersetzt. Rückgängig geht nur, solange die App offen ist.', ok: 'Ersetzen', danger: true })) return;
+  /* Erst Fotos sichern, dann umschalten: Bricht es ab, bleibt der alte Stand ganz. */
+  try { await putPhotos(p.photos.filter((x) => !photoURL.has(x.id))); } catch (e) { toast('Import abgebrochen. Für die Fotos ist kein Speicher frei.'); return; }
+  closeSheet(); sel.clear();
+  commit(() => { if (mode === 'replace') for (const k of HIST) S[k] = p.st[k]; else mergeState(p.st); });
+  toast('Backup importiert', true);
+}
+
+/* ═══ 13. Aktionen ═════════════════════════════════════════════════ */
+const ACT = {
+  view: (e) => { closeSheet(); setUi({ view: e.dataset.v }); scrollTo(0, 0); },
+  goto: (e) => { setUi({ view: 'einstellungen', sub: e.dataset.v }); scrollTo(0, 0); },
+  undo: () => { undo(); $('#toast').classList.add('hidden'); }, redo,
+  mode: (e) => { selecting = false; sel.clear(); setUi({ mode: e.dataset.v }); }, show: (e) => setUi({ show: e.dataset.v }),
+  dims: () => setUi({ dims: !S.ui.dims }), reach: () => setUi({ reach: !S.ui.reach }),
+  status: (e) => setUi({ status: e.dataset.v }), sub: (e) => setUi({ sub: e.dataset.v }),
+  theme: (e) => { S.ui.theme = e.dataset.v; applyTheme(); setUi({}); },
+  order: (e) => commit(() => { S.settings.order = e.dataset.v; }),
+  panel: () => { if (!wide()) setUi({ panel: !S.ui.panel }); },
+  selecting: () => { selecting = !selecting; if (!selecting) sel.clear(); renderPanel(); },
+  selAll: () => { const k = panelTokens().map((t) => t.key), all = k.every((x) => sel.has(x)); k.forEach((x) => (all ? sel.delete(x) : sel.add(x))); renderPanel(); },
+  tile: (e, ev) => {
+    const k = e.dataset.tok;
+    if (selecting || sel.size || ev.ctrlKey || ev.metaKey || ev.shiftKey) { if (!sel.delete(k)) sel.add(k); renderPanel(); } else if (k[0] === 'i') openItem(k.slice(2)); else openPicker([k]);
+  },
+  assign: () => openPicker([...sel]), assignOne: (e) => openPicker([e.dataset.v]),
+  pick: (e) => { const k = sheet.keys; closeSheet(); dropTo(k, e.dataset.v || null); },
+  zone: (e) => openZone(e.dataset.v),
+  zpick: (e) => { const k = e.dataset.tok; if (!zsel.delete(k)) zsel.add(k); refreshSheet(); },
+  zback: (e) => { const k = zoneKeys(e.dataset.v); zsel.clear(); moveTokens(k, null); },
+  zmove: (e) => openPicker(zoneKeys(e.dataset.v)), zedit: () => openItem([...zsel][0].slice(2)),
+  fit: () => { const id = sheet.zid; commit(() => { const f = cur().fit; if (f[id]) delete f[id]; else f[id] = true; }); },
+  qtyAll: () => { sheet.q.n = sheet.q.max; refreshSheet(); },
+  qtyOk: () => { const { q, t, zone } = sheet; closeSheet(); moveTokens([t.key], zone, q.n); },
+  step: (e) => { const i = e.parentNode.querySelector('input'); setStep(i, (num(i.value) || 0) + +e.dataset.d); },
+  add: openAdd, rests: openRests, auto: openAuto,
+  autoRun: (e) => {
+    const all = !!e.dataset.v; let r; closeSheet(); commit(() => { r = autoAssign(all); });
+    toast(r.open ? `${plural(r.open, 'Teil passt', 'Teile passen')} nirgends ohne Warnung und ${r.open === 1 ? 'bleibt' : 'bleiben'} offen.` : r.noHigh ? `Verteilt. Über ${f0(S.settings.reach)} cm gibt es keinen Boden für selten Genutztes.` : 'Alles verteilt', true);
+  },
+  cam: () => { form.src = 'cam'; $('#camIn').click(); }, gal: () => { form.src = 'gal'; $('#galIn').click(); },
+  fCat: (e) => { form.cat = e.dataset.v; refreshSheet(); }, fColor: (e) => { form.color = form.color === e.dataset.v ? '' : e.dataset.v; refreshSheet(); },
+  fRare: () => { form.rare = !form.rare; refreshSheet(); }, series: () => { S.ui.series = !S.ui.series; save(); refreshSheet(); },
+  addSave: saveAdd, itemSave: saveItem,
+  itemDel: async () => {
+    const id = form.item; if (!await ask({ title: 'Teil löschen?', text: `„${itemName(itemOf(id))}“ verschwindet aus allen Layouts.`, ok: 'Löschen', danger: true })) return;
+    closeSheet(); commit(() => { S.items = S.items.filter((i) => i.id !== id); }); toast('Teil gelöscht', true);
+  },
+  catEdit: (e) => openCat(e.dataset.v), catNew: () => openCat(''), catSave: saveCat, catDel: delCat,
+  cSet: (e) => { const [k, v] = e.dataset.v.split(':'); form[k] = v; refreshSheet(); },
+  catMove: async (e) => {
+    const { v, from } = e.dataset, n = photosOf(from);
+    if (!v && !await ask({ title: 'Teile mit löschen?', text: `${plural(n, 'Teil verschwindet', 'Teile verschwinden')} aus allen Layouts.`, ok: 'Löschen', danger: true })) return;
+    closeSheet();
+    commit(() => { if (v) S.items.forEach((i) => { if (i.cat === from) i.cat = v; }); else S.items = S.items.filter((i) => i.cat !== from); S.categories = S.categories.filter((c) => c.id !== from); });
+    toast('Kategorie gelöscht', true);
+  },
+  part: (e) => openPart(e.dataset.v), partOut: (e) => { closeSheet(); setPart(e.dataset.v, null); },
+  partMove: (e) => { const y = nextSpot(cur(), e.dataset.v, +e.dataset.d); if (y !== null) commit(() => { cur().pos[e.dataset.v] = y; }); },
+  partIn: (e) => { const id = e.dataset.v, y = freeSpot(cur(), id, START_POS[id]); if (y === null) { toast('Im Korpus ist kein Platz frei.'); return; } closeSheet(); setPart(id, y); },
+  layouts: openLayouts,
+  use: (e) => { closeSheet(); sel.clear(); S.active = e.dataset.v; setUi({ view: 'schrank' }); },
+  ren: (e) => { const l = S.layouts.find((x) => x.id === e.dataset.v); openName('Layout umbenennen', l.name, (n) => commit(() => { S.layouts.find((x) => x.id === l.id).name = n; })); },
+  layNew: () => openName('Neues Layout', freeName('Neues Layout'), (n) => { commit(() => { const l = newLayout(n); l.pos = { ...cur().pos }; S.layouts.push(l); S.active = l.id; }); toast('Neues Layout mit gleichen Einbauteilen, ohne Kleidung', true); }),
+  dup: (e) => { const l = S.layouts.find((x) => x.id === e.dataset.v); openName('Layout duplizieren', freeName(l.name + ' Kopie'), (n) => commit(() => { const c = JSON.parse(JSON.stringify(l)); c.id = uid(); c.name = n; S.layouts.push(c); S.active = c.id; S.ui.compare = []; })); },
+  layDel: async () => {
+    const l = cur(); if (!await ask({ title: `„${l.name}“ löschen?`, text: 'Einbauteile und Zuordnung dieses Layouts gehen verloren. Kleidung und Fotos bleiben.', ok: 'Löschen', danger: true })) return;
+    commit(() => { S.layouts = S.layouts.filter((x) => x.id !== l.id); S.active = S.layouts[0].id; }); toast('Layout gelöscht', true);
+  },
+  nameOk: () => sheet.done(),
+  cmp: (e) => {
+    const on = [...$('#main').querySelectorAll('.chip[aria-pressed="true"]')].map((b) => b.dataset.v), v = e.dataset.v, n = on.includes(v) ? on.filter((x) => x !== v) : [...on, v];
+    if (n.length) setUi({ compare: n });
+  },
+  print: () => print(),
+  checked: (e) => commit(() => { S.settings.checked[e.dataset.v] = true; }),
+  export: exportBackup, import: () => $('#impIn').click(), impGo: (e) => runImport(e.dataset.v),
+  reset: async () => {
+    if (!await ask({ title: 'Alles löschen?', text: 'Layouts, Kleidung, Fotos und Einstellungen werden endgültig gelöscht. Das lässt sich nicht rückgängig machen.', ok: 'Alles löschen', danger: true })) return;
+    try { await tx('readwrite', (s) => s.clear()); } catch (e) { /* ohne IndexedDB gibt es nichts zu löschen */ }
+    photoURL.forEach((u) => URL.revokeObjectURL(u)); photoURL.clear(); photoSize.clear(); undoStack.length = redoStack.length = 0; sel.clear();
+    S = normalize(null); save(); applyTheme(); renderAll(); toast('Alles gelöscht');
+  },
+  sheetClose: () => sheet && sheet.back(), askYes: () => askDone && askDone(true), askNo: () => askDone && askDone(false),
+};
+let muteClick = 0;
+document.addEventListener('click', (ev) => {
+  if (Date.now() < muteClick) { ev.preventDefault(); ev.stopPropagation(); return; } /* Klick nach einem Ziehen */
+  const e = ev.target.closest('[data-act]');
+  if (e) { if (!e.disabled && ACT[e.dataset.act]) ACT[e.dataset.act](e, ev); return; }
+  if (ev.target.id === 'sheetLayer' && sheet) sheet.back();
+  else if (ev.target.id === 'askLayer' && askDone) askDone(false);
+  else if (ev.target.closest('#stage svg')) {
+    if (S.ui.mode === 'teile') { const p = ev.target.closest('[data-part]'); if (p) openPart(p.dataset.part); } else { const z = zoneAt(ev.clientX, ev.clientY); if (z) openZone(z.id); }
+  }
+});
+document.addEventListener('input', (ev) => { const b = ev.target.dataset.bind; if (b && form) form[b] = ev.target.value; });
+document.addEventListener('toggle', (ev) => { if (form && ev.target.matches && ev.target.matches('[data-details]')) form.open = ev.target.open; }, true);
+document.addEventListener('change', (ev) => {
+  const t = ev.target, d = t.dataset;
+  if (t.id === 'camIn' || t.id === 'galIn') { const f = [...t.files]; t.value = ''; gotPhotos(f); return; }
+  if (t.id === 'impIn') { const f = t.files[0]; t.value = ''; if (f) readImport(f); return; }
+  holdRender();
+  if (d.change === 'cat') setUi({ cat: t.value });
+  if ('step' in d) setStep(t, num(t.value));
+  if (d.set) setSetting(d.set, t.value);
+});
+function setSetting(path, val) {
+  const v = num(val), l = LIMITS[path];
+  if (v === null) { toast('Bitte eine Zahl eintragen.'); renderAll(); return; }
+  if (v < l[0] || v > l[1]) { toast(`Erlaubt sind ${f1(l[0])} bis ${f1(l[1])}.`); renderAll(); return; }
+  const n = JSON.parse(JSON.stringify(S.settings)); setPath(n, path, lim(v, l, v));
+  if (n.cab.A.innerW >= n.cab.A.outerW || n.cab.B.innerW >= n.cab.B.outerW || n.cab.innerH >= n.cab.outerH) { toast('Das Innenmaß muss kleiner sein als das Außenmaß.'); renderAll(); return; }
+  if (path in MEASURE) n.checked[path] = true;
+  let moved = [];
+  commit(() => { S.settings = n; if (path.startsWith('cab.') || path.startsWith('size.')) for (const L of S.layouts) { const m = fixPositions(L); if (L.id === S.active) moved = m; } });
+  if (moved.length) toast(`Neu eingerastet: ${moved.join(', ')}`, true);
+}
+document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape') { if (drag) endDrag(false); else if (askDone) askDone(false); else if (sheet) sheet.back(); return; }
+  if (ev.key === 'Enter' && ev.target.id === 'lName') { sheet.done(); return; }
+  if (!(ev.ctrlKey || ev.metaKey) || ev.target.matches('input,textarea') || sheet || askDone || drag) return;
+  const k = ev.key.toLowerCase();
+  if (k === 'z') { ev.preventDefault(); if (ev.shiftKey) redo(); else undo(); } else if (k === 'y') { ev.preventDefault(); redo(); }
+});
+
+/* ═══ 14. Ziehen (Pointer Events) ══════════════════════════════════
+   Maus: ab 5 px. Touch: Einbauteile sofort, Kleidung nach kurzem Halten
+   oder quer zur Scrollrichtung der Leiste. So bleibt Scrollen möglich.
+   Während des Ziehens wird nichts neu gezeichnet: Verschwindet das
+   berührte Element, bekommt der Browser keine Bewegungen mehr.          */
+let pend = null, drag = null;
+function cmAt(px, py) {
+  const svg = $('#stage svg'); if (!svg || !stageGeo) return null;
+  const r = svg.getBoundingClientRect(), x = px - r.left, y = py - r.top;
+  if (x < -12 || y < -12 || x > r.width + 12 || y > r.height + 12) return null;
+  const list = stageGeo.cabs, g = list.find((c) => x >= c.x && x < c.x + c.w) || (x < list[0].x ? list[0] : list[list.length - 1]);
+  return { g, x, cm: (g.bot - y) / stageGeo.s };
+}
+/* Zone unter dem Finger. Flache Teile bekommen eine größere Trefferfläche. */
+function zoneAt(px, py) {
+  const p = cmAt(px, py); if (!p) return null;
+  const L = cur(), s = stageGeo.s, zs = zonesOf(L).filter((z) => z.cab === p.g.id), y = clamp(p.cm, 0, S.settings.cab.innerH);
+  let best = null, dist = Infinity;
+  for (const z of zs) if (z.kind === 'drawer' || z.kind === 'comp') {
+    const d = Math.max(z.y - y, y - z.y - z.h, 0) * s;
+    if (d <= Math.max(1, (30 - z.h * s) / 2) && d < dist) { best = z; dist = d; }
+  }
+  if (best) { if (best.kind !== 'comp') return best; const n = S.settings.size.compartments; return zs.find((z) => z.part === best.part && z.idx === clamp(Math.floor((p.x - p.g.l) / (p.g.r - p.g.l) * n), 0, n - 1)); }
+  const flat = zs.filter((z) => z.kind === 'shelf' || z.kind === 'floor');
+  const on = flat.find((z) => y >= z.y - 1 && y <= z.surface + z.clear), rail = zs.filter((z) => z.kind === 'rail').find((z) => y <= z.y + S.settings.size.railGap && y >= z.y - z.free);
+  if (on && on.kind === 'floor' && !usable(zoneInfo(L, on))) return null;
+  if (on && rail && on.rail === rail.id) { /* Raum zwischen Boden und Stange: unten Boden, oben Stange */
+    const high = Math.max(0, ...zoneInfo(L, on).groups.map((g) => g.st.height));
+    return y - on.surface < Math.max(Math.min(on.clear * 0.3, 35), high) ? on : rail;
+  }
+  if (on || rail) return on || rail;
+  return zs.filter((z) => z.kind !== 'floor' || usable(zoneInfo(L, z))).sort((a, b) => Math.abs(a.y - y) - Math.abs(b.y - y))[0] || null;
+}
+function zoneRect(z) {
+  const g = stageGeo.cabs.find((c) => c.id === z.cab), s = stageGeo.s, Y = (y) => g.bot - y * s, w = g.r - g.l;
+  if (z.kind === 'rail') return [g.l, Y(z.y + RAIL_R), w, (z.free + RAIL_R) * s];
+  if (z.kind === 'comp') { const n = S.settings.size.compartments; return [g.l + z.idx * w / n, Y(z.y + z.h) - 4, w / n, z.h * s + 8]; }
+  if (z.kind === 'drawer') return [g.l, Y(z.y + z.h), w, z.h * s];
+  const h = Math.max(10, Math.min(z.clear, z.rail ? Math.max(35, 0.3 * z.clear) : z.clear) * s);
+  return [g.l, Y(z.surface) - h, w, h + z.h * s];
+}
+document.addEventListener('pointerdown', (ev) => {
+  if (ev.button || drag || sheet || askDone || S.ui.view !== 'schrank' || !ev.isPrimary) return;
+  const t = ev.target, parts = S.ui.mode === 'teile'; let d = null;
+  if (parts) {
+    const e = t.closest('[data-part]'); if (!e) return;
+    d = { type: 'part', id: e.dataset.part, el: e, now: true };
+    if (e.tagName !== 'BUTTON') { /* Überlappende Griffe: das nächstliegende Teil gewinnt */
+      const p = cmAt(ev.clientX, ev.clientY), L = cur(); let m = Infinity;
+      for (const q of PARTS) if (p && q.cab === p.g.id && L.pos[q.id] != null) { const c = q.type === 'rail' ? L.pos[q.id] : L.pos[q.id] + partH(q) / 2, h = q.type === 'rail' ? RAIL_R : partH(q) / 2, dd = Math.max(0, Math.abs(p.cm - c) - h); if (dd < m) { m = dd; d.id = q.id; } }
+      d.el = $(`#stage [data-part="${d.id}"]`); d.off = p ? p.cm - L.pos[d.id] : 0;
+    }
+  } else {
+    const e = t.closest('.panel [data-tok]'), r = t.closest('#stage [data-run]');
+    if (e) { const k = e.dataset.tok; d = { type: 'cloth', keys: sel.has(k) ? [...sel] : [k], el: e, panel: true }; } else if (r) {
+      const { run: z, cat } = r.dataset, g = contentOf(cur(), z).find((x) => x.cat.id === cat); if (!g) return;
+      d = { type: 'cloth', keys: [...g.items.map((i) => 'i:' + i.id), ...(g.rest ? [`r:${cat}:${z}`] : [])], el: r, src: z };
+    } else return;
+  }
+  clearTimeout(pend && pend.timer);
+  pend = { ...d, x: ev.clientX, y: ev.clientY, pid: ev.pointerId, touch: ev.pointerType !== 'mouse', timer: 0 };
+  if (pend.touch && !pend.now) { const me = pend; pend.timer = setTimeout(() => { if (pend === me) startDrag(me.x, me.y); }, 260); }
+});
+document.addEventListener('pointermove', (ev) => {
+  if (drag) { if (ev.pointerId === drag.pid) { drag.x = ev.clientX; drag.y = ev.clientY; moveDrag(); } return; }
+  if (!pend || ev.pointerId !== pend.pid) return;
+  const dx = Math.abs(ev.clientX - pend.x), dy = Math.abs(ev.clientY - pend.y);
+  if (!pend.touch || pend.now) { if (dx + dy > 5) startDrag(ev.clientX, ev.clientY); return; }
+  const cross = pend.panel && (wide() ? dx > 8 && dx > dy * 0.6 : dy > 8 && dy > dx * 0.6);
+  if (cross) startDrag(ev.clientX, ev.clientY); else if (Math.max(dx, dy) > 10) { clearTimeout(pend.timer); pend = null; }
+});
+const stopPend = () => { if (pend) { clearTimeout(pend.timer); pend = null; } };
+document.addEventListener('pointerup', (ev) => { stopPend(); if (drag && ev.pointerId === drag.pid) endDrag(true); });
+document.addEventListener('pointercancel', (ev) => { stopPend(); if (drag && ev.pointerId === drag.pid) endDrag(false); });
+document.addEventListener('touchmove', (ev) => { if (drag && ev.cancelable) ev.preventDefault(); }, { passive: false });
+document.addEventListener('contextmenu', (ev) => { if (drag || ev.target.closest('.tile,.part-tile,#stage')) ev.preventDefault(); });
+document.addEventListener('dragstart', (ev) => ev.preventDefault());
+addEventListener('blur', () => { stopPend(); if (drag) endDrag(false); });
+
+function startDrag(x, y) {
+  drag = { ...pend, x, y, target: null }; stopPend();
+  if (drag.type === 'cloth') { drag.list = toks(drag.keys); drag.n = drag.list.reduce((a, t) => a + t.n, 0); if (!drag.n) { drag = null; return; } }
+  document.body.classList.add('dragging');
+  if (drag.panel) $('#panel').classList.add('from-panel');
+  if (drag.touch && navigator.vibrate) try { navigator.vibrate(12); } catch (e) { /* ohne Vibration */ }
+  const g = document.createElement('div'); g.className = 'ghost'; document.body.append(g); drag.ghost = g;
+  if (drag.type === 'cloth') {
+    const pics = drag.list.filter((t) => t.item && photoURL.has(t.item.photo)).slice(0, 4), names = [...new Set(drag.list.map((t) => t.cat.name))];
+    drag.head = `${pics.length ? `<div class="thumbs">${pics.map((t) => `<img src="${photoURL.get(t.item.photo)}" alt="">`).join('')}</div>` : ''}${esc(names.length === 1 ? `${names[0]} ${f0(drag.n)}` : `${f0(drag.n)} Teile`)}`;
+  } else { drag.head = esc(PART[drag.id].name); if (drag.el && drag.el.tagName !== 'BUTTON') drag.el.classList.add('lifted'); if (drag.off === undefined) drag.off = partH(PART[drag.id]) / 2; }
+  drag.infos = {};
+  moveDrag(); drag.raf = requestAnimationFrame(autoScroll);
+}
+function autoScroll() {
+  if (!drag) return;
+  const top = $('header.top').offsetHeight, low = wide() ? innerHeight : innerHeight - 70, e = 46;
+  const v = drag.y < top + e ? -1 : !drag.over && drag.y > low - e && drag.y < low ? 1 : 0;
+  if (v) { const y = scrollY; scrollBy(0, v * 9); if (scrollY !== y) moveDrag(); }
+  drag.raf = requestAnimationFrame(autoScroll);
+}
+function moveDrag() {
+  const d = drag, hl = $('#hl'), p = $('#panel'), pr = p.getBoundingClientRect();
+  d.over = d.x >= pr.left && d.y >= pr.top && d.x <= pr.right;
+  p.classList.toggle('target', d.over && (d.type === 'part' ? cur().pos[d.id] != null : d.list.some((t) => t.from)));
+  let sub = '', bad = false, marks = '';
+  if (d.type === 'cloth') {
+    const z = d.over ? null : zoneAt(d.x, d.y); d.target = z ? z.id : null;
+    if (d.over) sub = d.list.some((t) => t.from) ? 'Zurück in die Seitenleiste' : '';
+    else if (z) {
+      const i = d.infos[z.id] || (d.infos[z.id] = preview(d.keys, z.id)), w = i.warns.filter((x) => x.level === 'warn'), [x, y, ww, h] = zoneRect(z); bad = i.bad;
+      sub = `${esc(z.name)}<br>dann ${i.text}${w.length ? '<br>' + esc([...new Set(w.map((x2) => x2.short))].join(', ')) : ''}`; marks = rect(x, y, ww, h, 'hl');
+    }
+  } else {
+    const c = d.over ? null : cmAt(d.x, d.y), part = PART[d.id], L = cur(); d.target = null; d.ok = false;
+    if (d.over) { sub = 'Ausbauen'; d.ok = true; } else if (c && c.g.id !== part.cab) { sub = `Passt nur in Korpus ${part.cab}`; bad = true; } else if (c) {
+      const want = clamp(c.cm - d.off, 0, S.settings.cab.innerH), y = freeSpot(L, d.id, want), s = stageGeo.s, h = partH(part), w = c.g.r - c.g.l;
+      const R = (v, cls, hh = h) => rect(c.g.l, c.g.bot - (part.type === 'rail' ? v + RAIL_R : v + h) * s, w, hh * s, cls);
+      if (y === null) { sub = 'Kein Platz frei'; bad = true; } else {
+        d.target = y; d.ok = true; marks = R(y, 'hl');
+        /* Weit weg vom Finger gelandet heißt: dort war belegt. */
+        if (Math.abs(y - want) > S.settings.cab.hole * 0.75) { marks += R(want, 'raw'); sub = `Dort belegt, rastet bei ${f1(y)} cm ein`; } else sub = `${f1(y)} cm`;
+      }
+    }
+  }
+  if (hl) hl.innerHTML = marks;
+  const g = d.ghost; g.innerHTML = `${d.head}<small>${sub || '&nbsp;'}</small>`; g.classList.toggle('bad', bad);
+  /* Schild über dem Finger halten und im Bild lassen */
+  const w = g.offsetWidth, h = g.offsetHeight, up = d.touch ? 34 : 14;
+  const gy = d.y - h - up < 4 ? d.y + up + 14 : d.y - h - up;
+  g.style.transform = `translate(${clamp(d.x - w / 2, 4, innerWidth - w - 4)}px,${gy}px)`;
+}
+function endDrag(drop) {
+  const d = drag; drag = null; cancelAnimationFrame(d.raf); d.ghost.remove();
+  document.body.classList.remove('dragging'); $('#panel').classList.remove('from-panel', 'target');
+  muteClick = Date.now() + 60;
+  const hl = $('#hl'); if (hl) hl.innerHTML = '';
+  if (d.el) d.el.classList.remove('lifted');
+  if (!drop) { renderAll(); return; }
+  if (d.type === 'part') {
+    if (d.ok && d.over) { if (cur().pos[d.id] != null) setPart(d.id, null); } else if (d.ok && d.target !== cur().pos[d.id]) setPart(d.id, d.target);
+  } else if (d.over) { const k = d.list.filter((t) => t.from).map((t) => t.key); if (k.length) moveTokens(k, null); } else if (d.target && d.target !== d.src) {
+    /* Zug innerhalb des Schranks nimmt alles mit, aus der Leiste wird nach der Menge gefragt. */
+    if (d.src) moveTokens(d.keys, d.target); else dropTo(d.keys, d.target);
+  }
+}
+
+/* ═══ 15. Start ════════════════════════════════════════════════════ */
+load(); applyTheme(); renderAll();
+loadPhotos().then(renderAll);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { applyTheme(); renderAll(); });
+let rsT = 0, lastW = innerWidth;
+addEventListener('resize', () => { /* Am Handy ändert schon die Adressleiste die Höhe: nur auf Breite reagieren. */
+  if (innerWidth === lastW && !wide()) return; lastW = innerWidth; clearTimeout(rsT); rsT = setTimeout(() => { if (!sheet) renderAll(); else drawStage(); }, 120);
+});
+/* Zweiter Tab: dessen Stand übernehmen, statt ihn zu überschreiben. */
+addEventListener('storage', (ev) => { if (ev.key !== KEY || !ev.newValue) return; load(); undoStack.length = redoStack.length = 0; loadPhotos().then(() => { applyTheme(); renderAll(); }); });
+</script>
+</body>
+</html>
