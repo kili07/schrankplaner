@@ -3,12 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!-- Sperrt jeden Netzwerkzugriff: nur Inline-Code und lokale Bilder sind erlaubt. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; base-uri 'none'; form-action 'none'">
+<!-- Sperrt fremde Server: nur Inline-Code, lokale Bilder und die eigenen Dateien zum Installieren sind erlaubt. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' blob: data:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#EDEFF1">
 <meta name="format-detection" content="telephone=no">
-<link rel="icon" href="data:,">
 <title>PAX-Planer</title>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PAX-Planer">
 <script>
 /* Theme vor dem Stylesheet setzen, sonst blitzt beim Start das falsche auf. */
 (function () {
@@ -16,6 +18,10 @@
   try { t = (JSON.parse(localStorage.getItem('pax-planer')) || {}).ui.theme || 'auto'; } catch (e) { /* leerer Start */ }
   if (t === 'auto') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   document.documentElement.dataset.theme = t;
+  /* Zum Installieren. Per Doppelklick (file://) gibt es das nicht, dort genügt index.html allein. */
+  if (/^http/.test(location.protocol)) [['manifest', 'manifest.webmanifest'], ['icon', 'icons/icon-192.png'], ['apple-touch-icon', 'icons/icon-192.png']].forEach(function (x) {
+    var l = document.createElement('link'); l.rel = x[0]; l.href = x[1]; document.head.append(l);
+  });
 })();
 </script>
 <style>
@@ -276,6 +282,7 @@ svg text{font-family:var(--font)}
    Fotos sind unveränderlich: Ein neues Foto bekommt eine neue ID. Nur so
    bleiben Rückgängig und Zusammenführen ohne Sonderfälle richtig.        */
 const KEY = 'pax-planer';
+const APP_VERSION = '1.1'; // steht in den Einstellungen, damit am Handy prüfbar ist, welche Fassung läuft
 
 /* Bestand der Einbauteile: fest. Pro Layout ändert sich nur die Position. */
 const PARTS = [
@@ -288,6 +295,7 @@ const PARTS = [
   { id: 'shelfB1', type: 'shelf', cab: 'B', name: 'Boden B1' },
   { id: 'shelfB2', type: 'shelf', cab: 'B', name: 'Boden B2' },
   { id: 'shelfB3', type: 'shelf', cab: 'B', name: 'Boden B3' },
+  { id: 'shelfB4', type: 'shelf', cab: 'B', name: 'Boden B4' },
   { id: 'drawerB1', type: 'drawer', cab: 'B', name: 'Schublade B1' },
   { id: 'drawerB2', type: 'drawer', cab: 'B', name: 'Schublade B2' },
 ];
@@ -303,15 +311,16 @@ const COLORS = {
   gelb: ['Gelb', '#e9c33b'], orange: ['Orange', '#e07a2c'], lila: ['Lila', '#7c55a0'],
 };
 
-/* Ausgangslage, aus den Fotos vom 20.12.2026 geschätzt. */
+/* Ausgangslage, aus den Fotos vom 20.12.2026 geschätzt. Boden B4 ist noch nicht eingebaut. */
 const START_POS = {
   railA: 211.2, shelfA1: 83.2, trayA: 64, shelfA2: 35.2, drawerA: 16,
-  railB: 211.2, shelfB1: 76.8, shelfB2: 57.6, shelfB3: 38.4, drawerB1: 19.2, drawerB2: 0,
+  railB: 211.2, shelfB1: 76.8, shelfB2: 57.6, shelfB3: 38.4, shelfB4: null, drawerB1: 19.2, drawerB2: 0,
 };
 
 /* id, Name, Gruppe, bevorzugt, Nutzung, Stange: Breite/Länge, Stapel: Breite/Höhe/max, Einheiten */
 const START_CATS = [
   ['jacken', 'Jacken', 'hang', 'hang', 'normal', 8, 100, 40, 10, 30, 16],
+  ['sakkos', 'Sakkos', 'hang', 'hang', 'normal', 6, 80, 40, 8, 24, 10],
   ['pullover', 'Pullover', 'hang', 'hang', 'often', 5, 75, 30, 6, 36, 8],
   ['hemden', 'Hemden', 'hang', 'hang', 'normal', 3, 90, 25, 3, 24, 4],
   ['hosen-haengend', 'Hosen hängend', 'hang', 'hang', 'normal', 4, 70, 30, 4, 32, 5],
@@ -320,6 +329,7 @@ const START_CATS = [
   ['pullover-gefaltet', 'Pullover gefaltet', 'fold', 'fold', 'normal', 5, 75, 30, 6, 36, 8],
   ['sportshirts', 'Sportshirts', 'sport', 'fold', 'normal', 3, 75, 25, 1.5, 24, 2],
   ['sporthosen', 'Sporthosen', 'sport', 'fold', 'normal', 3, 60, 25, 2, 24, 3],
+  ['lange-unterwaesche', 'Lange Unterwäsche', 'sport', 'fold', 'normal', 2, 90, 25, 2, 24, 2],
   ['sportjacken', 'Sportjacken', 'sport', 'fold', 'normal', 5, 75, 30, 5, 30, 7],
   ['sportsocken', 'Sportsocken', 'sport', 'drawer', 'normal', 2, 30, 12, 4, 16, 1],
   ['sport-sonstiges', 'Sonstiges', 'sport', 'fold', 'normal', 4, 60, 25, 4, 24, 3],
@@ -328,6 +338,10 @@ const START_CATS = [
   ['guertel', 'Gürtel', 'small', 'tray', 'normal', 2, 100, 12, 4, 12, 2],
   ['accessoires', 'Accessoires', 'small', 'tray', 'normal', 2, 40, 12, 4, 12, 2],
 ];
+/* Später dazugekommene Kategorien: [ab Version, ID, steht hinter]. Ältere Stände
+   bekommen sie einmal nachgetragen. Danach gelöscht bleibt gelöscht. */
+const VERSION = 2;
+const NEW_CATS = [[2, 'sakkos', 'jacken'], [2, 'lange-unterwaesche', 'sporthosen']];
 const makeCat = (a) => ({
   id: a[0], name: a[1],
   group: a[2],                            // hang | fold | sport | small: bestimmt Farbe und Überschrift
@@ -342,7 +356,7 @@ const makeCat = (a) => ({
 
 function blank() {
   return {
-    v: 1,
+    v: VERSION,
     settings: {
       order: 'AB',                        // Reihenfolge links/rechts
       reach: 205,                         // Greifhöhe ab Zimmerboden
@@ -367,7 +381,7 @@ function blank() {
     items: [],                            // { id, cat, photo, name, color, note, rare }
     layouts: [newLayout('Ist-Zustand')],
     active: '',                           // ID des offenen Layouts
-    ui: { theme: 'auto', view: 'schrank', mode: 'kleidung', show: 'AB', reach: true, dims: false, status: 'open', cat: '', panel: false, series: true, lastCat: '', sub: 'masse', compare: [] },
+    ui: { theme: 'auto', view: 'schrank', mode: 'kleidung', show: 'AB', reach: true, dims: false, status: 'open', cat: '', panel: false, series: true, spare: true, lastCat: '', sub: 'masse', compare: [] },
     meta: { lastExport: 0, dirty: 0 },
   };
 }
@@ -443,6 +457,11 @@ function normalize(raw) {
       return o;
     }).filter(Boolean);
     if (cats.length) d.categories = cats;
+    for (const [v, id, after] of cats.length ? NEW_CATS : []) {
+      const n = makeCat(START_CATS.find((a) => a[0] === id));
+      if ((Number(raw.v) || 1) >= v || cats.some((c) => c.id === id || (c.group === n.group && c.name.toLowerCase().replace(/s$/, '') === n.name.toLowerCase().replace(/s$/, '')))) continue;
+      cats.splice(cats.findIndex((c) => c.id === after) + 1 || cats.length, 0, n);
+    }
   }
   const catIds = new Set(d.categories.map((x) => x.id)), itemIds = new Set();
   d.items = (Array.isArray(raw.items) ? raw.items : []).filter(isObj).map((x) => {
@@ -474,7 +493,7 @@ function normalize(raw) {
   Object.assign(d.ui, {
     theme: one(u.theme, ['auto', 'light', 'dark'], 'auto'), view: one(u.view, ['schrank', 'packliste', 'vergleich', 'einstellungen'], 'schrank'),
     mode: one(u.mode, ['kleidung', 'teile'], 'kleidung'), show: one(u.show, ['AB', 'A', 'B'], 'AB'), reach: u.reach !== false, dims: u.dims === true,
-    status: one(u.status, ['open', 'done', 'all'], 'open'), cat: catIds.has(u.cat) ? u.cat : '', panel: u.panel === true, series: u.series !== false,
+    status: one(u.status, ['open', 'done', 'all'], 'open'), cat: catIds.has(u.cat) ? u.cat : '', panel: u.panel === true, series: u.series !== false, spare: u.spare !== false,
     lastCat: catIds.has(u.lastCat) ? u.lastCat : '', sub: one(u.sub, ['masse', 'kategorien', 'daten'], 'masse'), compare: Array.isArray(u.compare) ? u.compare.map(cleanId) : [],
   });
   const m = isObj(raw.meta) ? raw.meta : {};
@@ -751,18 +770,60 @@ function preview(keys, zid) {
 }
 
 /* ═══ 7. Auto-Vorschlag ════════════════════════════════════════════ */
-function autoAssign(all) {
-  const L = cur(), set = S.settings, b = base();
+/* Höhe über dem Zimmerboden, in der man etwas greift */
+const gripH = (z) => base() + (z.kind === 'drawer' || z.kind === 'comp' ? z.y + z.h / 2 : z.surface + 10);
+/* Über der Greifhöhe? Hängendes greift man am Stoff, also etwa 20 cm unter der Stange. */
+const isHigh = (z) => base() + (z.kind === 'rail' ? z.y - 20 : z.surface) > S.settings.reach;
+/* Abstand zum Bereich Hüfte bis Brust */
+const offPrime = (z) => { const h = gripH(z); return h < 95 ? 95 - h : h > 140 ? h - 140 : 0; };
+
+/* Wie gut ist eine Verteilung? Kleiner ist besser: Offenes und Warnungen zählen
+   am meisten, danach der Weg zur besten Höhe, zuletzt zerrissene Kategorien. */
+function costOf(L) {
+  const w = { often: 3, normal: 1, rare: 0 }, seen = {};
+  let c = openCount(L) * 1000;
+  for (const i of infosOf(L)) {
+    c += i.warns.reduce((a, x) => a + (x.level === 'warn' ? 1000 : x.code === 'touch' ? 200 : 0), 0);
+    for (const g of i.groups) {
+      if (i.z.kind !== 'comp') { if (seen[g.cat.id]) c += 20; seen[g.cat.id] = true; }
+      if (i.z.kind === 'rail') continue;
+      const rare = g.cat.use === 'rare' ? g.n : g.items.filter((x) => x.rare).length, far = isHigh(i.z) ? 0 : 50;
+      c += rare * far + (g.n - rare) * w[g.cat.use] * offPrime(i.z);
+    }
+  }
+  return c;
+}
+/* Vorschlag mit ausgebauten Einlegeböden: jede sinnvolle Höhe durchrechnen und
+   den Boden nur einbauen, wenn die Verteilung dadurch deutlich besser wird. */
+function planAuto(all, spare) {
+  const L = cur(), copy = (l) => JSON.parse(JSON.stringify(l)), added = [], unused = [];
+  const start = copy(L);
+  let best = copy(start), res = autoAssign(all, best), cost = costOf(best);
+  for (const p of spare ? PARTS.filter((x) => x.type === 'shelf' && L.pos[x.id] == null) : []) {
+    let hit = null;
+    for (let k = 0; k * S.settings.cab.hole <= S.settings.cab.innerH; k++) {
+      const y = r2(k * S.settings.cab.hole); if (!isFree(start, p.id, y)) continue;
+      const t = copy(start); t.pos[p.id] = y;
+      const zs = zonesOf(t).filter((z) => z.cab === p.cab), me = zs.findIndex((z) => z.id === p.id), under = zs[me + 1];
+      /* Unter 15 cm lichter Höhe lohnt sich ein Boden nicht. */
+      if (zs[me].clear < 15 || (under && under.clear !== undefined && under.clear < 15)) continue;
+      const r = autoAssign(all, t), c = costOf(t);
+      if (!hit || c < hit.c - EPS) hit = { t, r, c, y };
+    }
+    if (hit && hit.c < cost - 100) { best = hit.t; res = hit.r; cost = hit.c; start.pos[p.id] = hit.y; added.push(`${p.name} bei ${f1(hit.y)} cm`); } else unused.push(p.name);
+  }
+  for (const k of ['pos', 'items', 'rest', 'fit']) L[k] = best[k];
+  return { ...res, added, unused };
+}
+function autoAssign(all, L) {
   if (all) { L.items = {}; L.rest = {}; }
   const Z = zonesOf(L).filter((z) => z.kind !== 'floor' || z.clear >= 8);
   Z.forEach((z) => { if (z.kind === 'shelf' || z.kind === 'floor') L.fit[z.id] = true; });
-  const height = (z) => b + (z.kind === 'drawer' || z.kind === 'comp' ? z.y + z.h / 2 : z.surface + 10);
-  /* Hängendes greift man am Stoff, also etwa 20 cm unter der Stange. */
-  const high = (z) => (z.kind === 'rail' ? b + z.y - 20 : b + z.surface) > set.reach;
-  /* Abstand zum Bereich Hüfte bis Brust */
-  const off = (z) => { const h = height(z); return h < 95 ? 95 - h : h > 140 ? h - 140 : 0; };
+  const high = isHigh, off = offPrime;
   const near = (a, c) => off(a) - off(c), far = (a, c) => off(c) - off(a);
-  const ok = (z) => !zoneInfo(L, z).warns.some((w) => w.level === 'warn' || w.code === 'touch');
+  const fine = (z) => !zoneInfo(L, z).warns.some((w) => w.level === 'warn' || w.code === 'touch');
+  /* Längeres auf der Stange nimmt dem Boden darunter Höhe, also beide prüfen. */
+  const ok = (z) => fine(z) && (z.kind !== 'rail' || Z.filter((x) => x.rail === z.id).every(fine));
 
   const groups = [];
   for (const cat of S.categories) {
@@ -799,6 +860,8 @@ function autoAssign(all) {
     const dir = g.cat.hangL >= 90 ? -1 : 1;
     put(g, rails.filter((z) => !high(z)).sort((a, c) => dir * (a.free - c.free)));
   });
+  /* Selten genutztes Hängendes gleich danach, damit die Stangen fertig sind, bevor die Böden darunter gefüllt werden. */
+  groups.filter((g) => g.rare && g.cat.pref === 'hang').forEach((g) => put(g, [...rails.filter(high), ...rails.filter((z) => !high(z))]));
   /* 2. Kleinteile in Fächer und Schubladen */
   const plain = daily.filter((g) => g.cat.group !== 'sport');
   plain.filter((g) => g.cat.pref === 'tray').forEach((g) => { put(g, [...comps.filter((z) => !contentOf(L, z.id).length), ...comps]); put(g, drawers); });
@@ -824,10 +887,9 @@ function autoAssign(all) {
     sport.forEach((g) => put(g, [...shelves, ...drawers, ...floors].sort(far)));
   }
   /* 5. Selten Genutztes: über die Greifhöhe, sonst weit weg von der besten Höhe */
-  groups.filter((g) => g.rare).forEach((g) => {
-    if (g.cat.pref === 'hang') return put(g, [...rails.filter(high), ...rails.filter((z) => !high(z))]);
+  groups.filter((g) => g.rare && g.cat.pref !== 'hang').forEach((g) => {
     const flat = Z.filter((z) => z.kind === 'shelf' || z.kind === 'floor' || z.kind === 'drawer');
-    return put(g, [...flat.filter(high), ...flat.filter((z) => !high(z)).sort(far), ...(g.cat.pref === 'tray' ? comps : [])]);
+    put(g, [...flat.filter(high), ...flat.filter((z) => !high(z)).sort(far), ...(g.cat.pref === 'tray' ? comps : [])]);
   });
   return { open: groups.reduce((a, g) => a + left(g), 0), noHigh: groups.some((g) => g.rare) && !Z.some((z) => z.kind === 'shelf' && high(z)) };
 }
@@ -1156,6 +1218,20 @@ function viewCompare() {
   }
 }
 
+/* ── App installieren ──
+   Chrome schickt beforeinstallprompt nur, solange die App installierbar und
+   noch nicht installiert ist, oft erst ein paar Sekunden nach dem Laden. */
+let installEvt = null;
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function installHTML() {
+  if (standalone()) return '<p>Du nutzt die installierte App.</p>';
+  if (installEvt) return `<p>Startet wie eine normale App und läuft auch ohne Internet.</p>${btn('install', 'App installieren', 'primary')}`;
+  if (!/^http/.test(location.protocol)) return '<p class="muted">Installieren geht nur über die Internetadresse, nicht per Doppelklick auf die Datei.</p>';
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent)) return '<p>In Safari: Teilen, dann „Zum Home-Bildschirm“. Exportiere vorher ein Backup und importiere es in der installierten App, denn sie hat einen eigenen Speicher.</p>';
+  return `${btn('install', 'App installieren', '', 'disabled')}<p class="muted small" style="margin:8px 0 0">Der Browser hat die Installation noch nicht freigegeben. Warte ein paar Sekunden. Ist die App schon installiert, bleibt der Knopf gesperrt.</p>`;
+}
+const syncInstall = () => { if (S.ui.view === 'einstellungen' && S.ui.sub === 'daten') renderAll(); };
+
 /* ── Einstellungen ── */
 function setField(path, label, unit) {
   const open = MEASURE[path] && !S.settings.checked[path], cap = path.startsWith('cap.');
@@ -1183,12 +1259,13 @@ function viewSettings() {
   }).join('') || '<p class="muted">Keine Kategorie in dieser Gruppe.</p>'}</div></section>`).join('') + `<div style="margin-top:12px">${btn('catNew', 'Kategorie hinzufügen', 'primary')}</div>`;
   if (u.sub === 'daten') {
     const pics = new Set(S.items.map((i) => i.photo).filter((p) => photoSize.has(p)));
-    h = `<section class="sec"><h2>Backup</h2><p class="note warn">Alle Daten liegen nur in diesem Browser. Löschst du die Browserdaten, sind sie weg. Exportiere regelmäßig.</p>
+    h = `<section class="sec"><h2>App</h2>${installHTML()}<p class="muted small" style="margin:8px 0 0">Version ${APP_VERSION}</p></section>
+      <section class="sec"><h2>Backup</h2><p class="note warn">Alle Daten liegen nur in diesem Browser. Löschst du die Browserdaten, sind sie weg. Exportiere regelmäßig.</p>
       <p>Größe: ca. <b>${bytes(backupSize())}</b> (${plural(S.layouts.length, 'Layout', 'Layouts')}, ${plural(S.items.length, 'Teil', 'Teile')}, ${plural(pics.size, 'Foto', 'Fotos')})<br><span class="muted small">Letzter Export: ${S.meta.lastExport ? new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'short' }).format(S.meta.lastExport) : 'noch nie'}</span></p>
       <div class="row">${btn('export', 'Backup exportieren', 'primary')}${btn('import', 'Backup importieren')}</div></section>
       <section class="sec"><h2>Zurücksetzen</h2><p class="muted small">Löscht Layouts, Kleidung, Fotos und Einstellungen in diesem Browser.</p>${btn('reset', 'Alles löschen', 'danger')}</section>`;
   }
-  m.innerHTML = `<div class="page">${seg('sub', [['masse', 'Maße'], ['kategorien', 'Kategorien'], ['daten', 'Backup']], u.sub, 'Bereich', 'full')}${h}</div>`;
+  m.innerHTML = `<div class="page">${seg('sub', [['masse', 'Maße'], ['kategorien', 'Kategorien'], ['daten', 'App, Backup']], u.sub, 'Bereich', 'full')}${h}</div>`;
 }
 
 /* ═══ 10. Sheet, Dialog, Toast ═════════════════════════════════════ */
@@ -1493,16 +1570,16 @@ const freeName = (n) => { let t = n, i = 2; while (S.layouts.some((l) => l.name 
 
 /* ── Auto-Vorschlag ── */
 function openAuto() {
-  const n = openCount(cur()), all = S.items.length + S.categories.reduce((a, c) => a + c.rest, 0);
+  const off = PARTS.filter((p) => p.type === 'shelf' && cur().pos[p.id] == null).map((p) => p.name), n = openCount(cur()), all = S.items.length + S.categories.reduce((a, c) => a + c.rest, 0);
   openSheet({
     title: 'Auto-Vorschlag',
-    body: () => (all ? `<p class="field">Verteilt Kleidung auf die Einbauteile, so wie sie jetzt stehen. Oft Genutztes kommt auf Hüft- bis Brusthöhe, Sport zusammen in einen Bereich, Kleinteile in Schubladen. Über ${f0(S.settings.reach)} cm landet nur selten Genutztes.</p><p class="muted small">Wie oft etwas genutzt wird, stellst du pro Kategorie oder Teil ein. Danach kannst du alles frei ändern.</p>` : '<p>Es gibt noch keine Kleidung zum Verteilen. Füge zuerst Fotos oder eine Anzahl hinzu.</p>'),
+    body: () => (all ? `<p class="field">Verteilt Kleidung auf die Einbauteile. Was eingebaut ist, bleibt an seiner Stelle. Oft Genutztes kommt auf Hüft- bis Brusthöhe, Sport zusammen in einen Bereich, Kleinteile in Schubladen. Über ${f0(S.settings.reach)} cm landet nur selten Genutztes.</p><p class="muted small">Wie oft etwas genutzt wird, stellst du pro Kategorie oder Teil ein. Danach kannst du alles frei ändern.</p>${off.length ? sw('spare', `Ausgebaute Böden mit einplanen (${esc(off.join(', '))}). Sie werden nur eingebaut, wenn der Platz dadurch besser genutzt wird.`, S.ui.spare) : ''}` : '<p>Es gibt noch keine Kleidung zum Verteilen. Füge zuerst Fotos oder eine Anzahl hinzu.</p>'),
     foot: () => (all ? btn('autoRun', `Nur Offenes verteilen (${f0(n)})`, '', n ? 'data-v=""' : 'disabled') + btn('autoRun', 'Alles neu verteilen', 'primary', 'data-v="1"') : ''),
   });
 }
 
 /* ═══ 12. Backup ═══════════════════════════════════════════════════ */
-const backupState = () => ({ app: KEY, version: 1, exported: new Date().toISOString(), state: JSON.parse(snap()) });
+const backupState = () => ({ app: KEY, version: 1, exported: new Date().toISOString(), state: { v: VERSION, ...JSON.parse(snap()) } });
 function backupSize() {
   let n = new Blob([JSON.stringify(backupState())]).size + 14;
   for (const p of new Set(S.items.map((i) => i.photo))) if (photoSize.has(p)) n += Math.ceil(photoSize.get(p) / 3) * 4 + p.length + 29;
@@ -1604,12 +1681,13 @@ const ACT = {
   step: (e) => { const i = e.parentNode.querySelector('input'); setStep(i, (num(i.value) || 0) + +e.dataset.d); },
   add: openAdd, rests: openRests, auto: openAuto,
   autoRun: (e) => {
-    const all = !!e.dataset.v; let r; closeSheet(); commit(() => { r = autoAssign(all); });
-    toast(r.open ? `${plural(r.open, 'Teil passt', 'Teile passen')} nirgends ohne Warnung und ${r.open === 1 ? 'bleibt' : 'bleiben'} offen.` : r.noHigh ? `Verteilt. Über ${f0(S.settings.reach)} cm gibt es keinen Boden für selten Genutztes.` : 'Alles verteilt', true);
+    const all = !!e.dataset.v; let r; closeSheet(); commit(() => { r = planAuto(all, S.ui.spare); });
+    const plus = r.added.length ? ` Eingebaut: ${r.added.join(', ')}.` : r.unused.length ? ` ${r.unused.join(', ')} ${r.unused.length === 1 ? 'bringt' : 'bringen'} hier keinen Vorteil.` : '';
+    toast((r.open ? `${plural(r.open, 'Teil passt', 'Teile passen')} nirgends ohne Warnung und ${r.open === 1 ? 'bleibt' : 'bleiben'} offen.` : r.noHigh ? `Verteilt. Über ${f0(S.settings.reach)} cm gibt es keinen Boden für selten Genutztes.` : 'Alles verteilt.') + plus, true);
   },
   cam: () => { form.src = 'cam'; $('#camIn').click(); }, gal: () => { form.src = 'gal'; $('#galIn').click(); },
   fCat: (e) => { form.cat = e.dataset.v; refreshSheet(); }, fColor: (e) => { form.color = form.color === e.dataset.v ? '' : e.dataset.v; refreshSheet(); },
-  fRare: () => { form.rare = !form.rare; refreshSheet(); }, series: () => { S.ui.series = !S.ui.series; save(); refreshSheet(); },
+  fRare: () => { form.rare = !form.rare; refreshSheet(); }, spare: () => { S.ui.spare = !S.ui.spare; save(); refreshSheet(); }, series: () => { S.ui.series = !S.ui.series; save(); refreshSheet(); },
   addSave: saveAdd, itemSave: saveItem,
   itemDel: async () => {
     const id = form.item; if (!await ask({ title: 'Teil löschen?', text: `„${itemName(itemOf(id))}“ verschwindet aus allen Layouts.`, ok: 'Löschen', danger: true })) return;
@@ -1626,7 +1704,7 @@ const ACT = {
   },
   part: (e) => openPart(e.dataset.v), partOut: (e) => { closeSheet(); setPart(e.dataset.v, null); },
   partMove: (e) => { const y = nextSpot(cur(), e.dataset.v, +e.dataset.d); if (y !== null) commit(() => { cur().pos[e.dataset.v] = y; }); },
-  partIn: (e) => { const id = e.dataset.v, y = freeSpot(cur(), id, START_POS[id]); if (y === null) { toast('Im Korpus ist kein Platz frei.'); return; } closeSheet(); setPart(id, y); },
+  partIn: (e) => { const id = e.dataset.v, y = freeSpot(cur(), id, START_POS[id] ?? 96); if (y === null) { toast('Im Korpus ist kein Platz frei.'); return; } closeSheet(); setPart(id, y); },
   layouts: openLayouts,
   use: (e) => { closeSheet(); sel.clear(); S.active = e.dataset.v; setUi({ view: 'schrank' }); },
   ren: (e) => { const l = S.layouts.find((x) => x.id === e.dataset.v); openName('Layout umbenennen', l.name, (n) => commit(() => { S.layouts.find((x) => x.id === l.id).name = n; })); },
@@ -1642,6 +1720,12 @@ const ACT = {
     if (n.length) setUi({ compare: n });
   },
   print: () => print(),
+  install: async () => {
+    const e = installEvt; if (!e) return;
+    installEvt = null; /* Das Ereignis gilt nur einmal, nach einer Absage schickt Chrome ein neues. */
+    try { e.prompt(); await e.userChoice; } catch (x) { toast('Installieren hat nicht geklappt. Lade die Seite neu und versuche es noch einmal.'); }
+    syncInstall();
+  },
   checked: (e) => commit(() => { S.settings.checked[e.dataset.v] = true; }),
   export: exportBackup, import: () => $('#impIn').click(), impGo: (e) => runImport(e.dataset.v),
   reset: async () => {
@@ -1790,7 +1874,9 @@ function autoScroll() {
   if (!drag) return;
   const top = $('header.top').offsetHeight, low = wide() ? innerHeight : innerHeight - 70, e = 46;
   const v = drag.y < top + e ? -1 : !drag.over && drag.y > low - e && drag.y < low ? 1 : 0;
-  if (v) { const y = scrollY; scrollBy(0, v * 9); if (scrollY !== y) moveDrag(); }
+  /* Erst nach kurzem Verweilen, sonst rollt die Seite schon beim Ziehen in die Leiste. */
+  if (!v) drag.edge = 0; else if (!drag.edge) drag.edge = performance.now();
+  if (v && performance.now() - drag.edge > 220) { const y = scrollY; scrollBy(0, v * 9); if (scrollY !== y) moveDrag(); }
   drag.raf = requestAnimationFrame(autoScroll);
 }
 function moveDrag() {
@@ -1847,6 +1933,9 @@ let rsT = 0, lastW = innerWidth;
 addEventListener('resize', () => { /* Am Handy ändert schon die Adressleiste die Höhe: nur auf Breite reagieren. */
   if (innerWidth === lastW && !wide()) return; lastW = innerWidth; clearTimeout(rsT); rsT = setTimeout(() => { if (!sheet) renderAll(); else drawStage(); }, 120);
 });
+addEventListener('beforeinstallprompt', (ev) => { ev.preventDefault(); installEvt = ev; syncInstall(); });
+addEventListener('appinstalled', () => { installEvt = null; syncInstall(); toast('PAX-Planer ist installiert'); });
+if ('serviceWorker' in navigator && /^http/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
 /* Zweiter Tab: dessen Stand übernehmen, statt ihn zu überschreiben. */
 addEventListener('storage', (ev) => { if (ev.key !== KEY || !ev.newValue) return; load(); undoStack.length = redoStack.length = 0; loadPhotos().then(() => { applyTheme(); renderAll(); }); });
 </script>
