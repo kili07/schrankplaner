@@ -39,7 +39,9 @@
   --text:#1A1E22; --muted:#59636D;
   --accent:#0B5CAD; --on-accent:#FFFFFF; --accent-soft:#E2EDF8;
   --warn:#B3261E; --on-warn:#FFFFFF; --warn-soft:#FBE9E7;
-  --body:#FFFFFF; --inside:#E6E9EC; --board:#3B332D; --front:#FBFBFA; --rail:#555C63; --edge:#9AA3AC;
+  --body:#FFFFFF; --inside:#E6E9EC; --board:#3B332D; --front:#FBFBFA;
+  --in-side:#D3D8DD; --in-top:#C3CAD1; --in-floor:#F1F3F5; --board-top:#7A6C61; --board-under:#2B2521; --tray-in:#CBD1D7;
+  --sh-side:rgba(0,0,0,.32); --sh-top:rgba(255,255,255,.3); --rail:#555C63; --edge:#9AA3AC;
   --g-hang:#51637A; --g-fold:#45A09A; --g-small:#8C6BB3; --g-sport:#D9661A;
   --scrim:rgba(20,24,28,.45);
 }
@@ -49,7 +51,9 @@
   --text:#ECEFF1; --muted:#A3ADB6;
   --accent:#7DB5F0; --on-accent:#0F1A26; --accent-soft:#223548;
   --warn:#FF9C92; --on-warn:#2B0B08; --warn-soft:#43231F;
-  --body:#343A40; --inside:#191C1F; --board:#8B7868; --front:#3A4147; --rail:#A7AFB7; --edge:#69727B;
+  --body:#343A40; --inside:#191C1F; --board:#8B7868; --front:#3A4147;
+  --in-side:#25292E; --in-top:#101214; --in-floor:#2F353B; --board-top:#584B41; --board-under:#2E2823; --tray-in:#23282D;
+  --sh-side:rgba(0,0,0,.45); --sh-top:rgba(255,255,255,.16); --rail:#A7AFB7; --edge:#69727B;
   --g-hang:#7A8CA6; --g-fold:#5CC0B8; --g-small:#A384CB; --g-sport:#EC7F35;
   --scrim:rgba(0,0,0,.6);
 }
@@ -83,7 +87,7 @@ button{cursor:pointer}
 .seg button{border:0;border-left:1px solid var(--line);background:none;min-height:42px;padding:0 12px;min-width:44px;font-weight:550}
 .seg button:first-child{border-left:0}
 .seg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
-.seg.full{display:flex} .seg.full button{flex:1;padding:0 4px;min-width:0}
+.seg.full{display:flex} .seg.full button{flex:1 1 auto;padding:0 4px;min-width:0}
 input[type=text],textarea,select{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line-2);border-radius:var(--r);background:var(--surface);font-size:16px}
 textarea{min-height:72px;resize:vertical}
 .lbl{font-size:13px;color:var(--muted);margin-bottom:4px;display:block}
@@ -117,6 +121,9 @@ main{padding:12px 12px calc(var(--peek) + var(--safe) + 24px);min-width:0}
 svg text{font-family:var(--font)}
 .c-body{fill:var(--body);stroke:var(--edge)} .c-in{fill:var(--inside)}
 .c-hole{stroke:var(--edge);stroke-width:2}
+.c-side{fill:var(--in-side)} .c-ceil{fill:var(--in-top)} .c-floor{fill:var(--in-floor)} .c-edge{stroke:var(--edge);stroke-width:.7;fill:none}
+.c-btop{fill:var(--board-top)} .c-bund{fill:var(--board-under)} .c-trayin{fill:var(--tray-in);stroke:var(--edge);stroke-width:.7}
+.sh-side{fill:var(--sh-side)} .sh-top{fill:var(--sh-top)}
 .c-board{fill:var(--board)} .c-front{fill:var(--front);stroke:var(--edge)} .c-rail{fill:var(--rail)}
 .c-track{fill:var(--line)} .c-hook{stroke:var(--rail);stroke-width:1}
 .g-hang{fill:var(--g-hang)} .g-fold{fill:var(--g-fold)} .g-small{fill:var(--g-small)} .g-sport{fill:var(--g-sport)}
@@ -168,6 +175,7 @@ svg text{font-family:var(--font)}
 .ghost.bad{border-color:var(--warn)} .ghost small{display:block;font-weight:400}
 .ghost .thumbs{display:flex;gap:3px;margin-bottom:4px} .ghost img{width:40px;height:40px;object-fit:cover;border-radius:3px;display:block}
 .dragging{cursor:grabbing} .dragging *{user-select:none;-webkit-user-select:none}
+.acts .btn{font-size:14px;padding:0 10px}
 .parts-tray{display:flex;flex-wrap:wrap;gap:8px}
 .part-tile{border:1px solid var(--line-2);border-radius:var(--r);background:var(--surface-2);min-height:44px;padding:6px 12px;text-align:left;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 
@@ -238,7 +246,7 @@ svg text{font-family:var(--font)}
   .panel-body,.panel.closed .panel-body{display:flex;flex-direction:column;min-height:0;flex:1}
   .dragging .panel.from-panel{transform:none}
   .panel-toggle{pointer-events:none} .panel-toggle span{color:var(--muted)}
-  .tiles{grid-auto-flow:row;grid-template-rows:none;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-columns:auto;justify-content:stretch;overflow:hidden auto;touch-action:pan-y;align-content:start;flex:1}
+  .tiles{grid-auto-flow:row;grid-template-rows:none;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-columns:auto;grid-auto-rows:max-content;justify-content:stretch;overflow:hidden auto;touch-action:pan-y;align-content:start;flex:1}
   .scrim{align-items:center;padding:24px} .sheet{border-radius:var(--r-sheet);max-height:88vh}
   .toast{top:auto;bottom:24px}
   .cmp{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
@@ -282,7 +290,7 @@ svg text{font-family:var(--font)}
    Fotos sind unveränderlich: Ein neues Foto bekommt eine neue ID. Nur so
    bleiben Rückgängig und Zusammenführen ohne Sonderfälle richtig.        */
 const KEY = 'pax-planer';
-const APP_VERSION = '1.2'; // steht in den Einstellungen, damit am Handy prüfbar ist, welche Fassung läuft
+const APP_VERSION = '1.3'; // steht in den Einstellungen, damit am Handy prüfbar ist, welche Fassung läuft
 
 /* Bestand der Einbauteile: fest. Pro Layout ändert sich nur die Position. */
 const PARTS = [
@@ -302,7 +310,7 @@ const PARTS = [
 const PART = Object.fromEntries(PARTS.map((p) => [p.id, p]));
 const RAIL_R = 1.5;                       // halbe Dicke der Stange
 const GROUPS = { hang: 'Hängend', fold: 'Gefaltet', sport: 'Sport', small: 'Klein' };
-const PREFS = { hang: 'Stange', fold: 'Boden', drawer: 'Schublade', tray: 'Fach' };
+const PREFS = { hang: 'Stange', fold: 'Boden', drawer: 'Schublade', tray: 'Fach', top: 'Oben' }; // top: Boden über der Stange
 const USES = { often: 'Oft', normal: 'Normal', rare: 'Selten' };
 const COLORS = {
   schwarz: ['Schwarz', '#1b1b1b'], weiss: ['Weiß', '#ffffff'], grau: ['Grau', '#8d9196'], beige: ['Beige', '#d9c7a5'],
@@ -317,7 +325,7 @@ const START_POS = {
   railB: 211.2, shelfB1: 76.8, shelfB2: 57.6, shelfB3: 38.4, shelfB4: null, drawerB1: 19.2, drawerB2: 0,
 };
 
-/* id, Name, Gruppe, bevorzugt, Nutzung, Stange: Breite/Länge, Stapel: Breite/Höhe/max, Einheiten */
+/* id, Name, Gruppe, bevorzugt, Nutzung, Stange: Breite/Länge, Stapel: Breite/Höhe/max, Einheiten, Reihen hintereinander (sonst 1) */
 const START_CATS = [
   ['jacken', 'Jacken', 'hang', 'hang', 'normal', 8, 100, 40, 10, 30, 16],
   ['sakkos', 'Sakkos', 'hang', 'hang', 'normal', 6, 80, 40, 8, 24, 10],
@@ -340,19 +348,22 @@ const START_CATS = [
   ['socken', 'Socken', 'small', 'drawer', 'often', 2, 30, 12, 4, 16, 1],
   ['guertel', 'Gürtel', 'small', 'tray', 'normal', 2, 100, 12, 4, 12, 2],
   ['accessoires', 'Accessoires', 'small', 'tray', 'normal', 2, 40, 12, 4, 12, 2],
+  ['muetzen', 'Mützen', 'small', 'top', 'normal', 3, 25, 22, 4, 16, 2, 2],
+  ['kappen', 'Kappen', 'small', 'top', 'normal', 4, 20, 20, 6, 18, 4, 2],
 ];
 /* Später dazugekommene Kategorien: [ab Version, ID, steht hinter]. Ältere Stände
    bekommen sie einmal nachgetragen. Danach gelöscht bleibt gelöscht. */
-const VERSION = 3;
-const NEW_CATS = [[2, 'sakkos', 'jacken'], [2, 'lange-unterwaesche', 'sporthosen'], [3, 'radtaschen', 'sportsocken'], [3, 'schlafsack', 'radtaschen'], [3, 'badehosen', 'sporthosen']];
+const VERSION = 4;
+const NEW_CATS = [[2, 'sakkos', 'jacken'], [2, 'lange-unterwaesche', 'sporthosen'], [3, 'radtaschen', 'sportsocken'], [3, 'schlafsack', 'radtaschen'], [3, 'badehosen', 'sporthosen'], [4, 'muetzen', 'accessoires'], [4, 'kappen', 'muetzen']];
 const makeCat = (a) => ({
   id: a[0], name: a[1],
   group: a[2],                            // hang | fold | sport | small: bestimmt Farbe und Überschrift
-  pref: a[3],                             // hang | fold | drawer | tray: wo es hingehört (Hinweise, Auto-Vorschlag)
+  pref: a[3],                             // hang | fold | drawer | tray | top: wo es hingehört (Hinweise, Auto-Vorschlag)
   use: a[4],                              // often | normal | rare
   hangW: a[5], hangL: a[6],               // Breite pro Teil auf der Stange, Länge ab Stange
   foldW: a[7], foldH: a[8], foldMax: a[9], // Stapelbreite, Höhe pro Teil, maximale Stapelhöhe
   units: a[10],                           // Volumen pro Teil; 1 Einheit ist etwa ein Paar Socken (0,5 Liter)
+  foldRows: a[11] || 1,                   // Stapelreihen hintereinander (Boden ist 58 cm tief)
   rest: 0,                                // Anzahl ohne Foto
   est: true,                              // Platzwerte sind noch Schätzwerte
 });
@@ -422,7 +433,7 @@ const LIMITS = {
   'size.shelfT': [0.5, 6, 1], 'size.drawerH': [5, 60, 1], 'size.trayH': [2, 30, 1], 'size.railGap': [2, 40, 1], 'size.compartments': [1, 12, 0],
   'cap.drawerA': [1, 999, 0], 'cap.drawerB': [1, 999, 0], 'cap.comp': [1, 999, 0], reach: [100, 260, 0],
 };
-const CAT_LIMITS = { hangW: [0.5, 50, 1], hangL: [10, 200, 1], foldW: [5, 90, 1], foldH: [0.5, 50, 1], foldMax: [1, 150, 1], units: [0.1, 200, 1], rest: [0, 999, 0] };
+const CAT_LIMITS = { hangW: [0.5, 50, 1], hangL: [10, 200, 1], foldW: [5, 90, 1], foldH: [0.5, 50, 1], foldMax: [1, 150, 1], foldRows: [1, 4, 0], units: [0.1, 200, 1], rest: [0, 999, 0] };
 /* Diese Werte waren im Auftrag offen und sind bis zur Bestätigung "nachmessen". */
 const MEASURE = {
   'cab.A.innerW': 'Startwert aus der IKEA-Zeichnung', 'cab.B.innerW': 'Aus Korpus A abgeleitet', 'cab.innerH': 'Startwert aus der IKEA-Zeichnung',
@@ -680,6 +691,7 @@ function zonesOf(L) {
       } else if (p.type === 'shelf') {
         z.clear = (above ? bottom(above) : set.cab.innerH) - z.surface; z.cap = set.cab[cab].innerW;
         z.rail = above && above.type === 'rail' ? above.id : null;
+        z.top = !above && ps.some((q) => q.type === 'rail'); // oberstes Fach über der Stange
       } else if (p.type === 'drawer') z.cap = set.cap['drawer' + cab];
       if (p.type === 'tray') {
         for (let k = 0; k < set.size.compartments; k++) out.push({ ...z, id: `${p.id}.${k}`, kind: 'comp', idx: k, name: `Gürtelfach ${k + 1}`, cap: set.cap.comp });
@@ -696,11 +708,12 @@ function contentOf(L, zid) {
   for (const i of S.items) if (L.items[i.id] === zid) (by[i.cat] || (by[i.cat] = [])).push(i);
   return S.categories.map((cat) => { const items = by[cat.id] || [], rest = (L.rest[cat.id] || {})[zid] || 0; return { cat, items, rest, n: items.length + rest }; }).filter((g) => g.n);
 }
-/* Stapel einer Gruppe: wie viele pro Stapel, wie viele Stapel, Höhe des höchsten */
+/* Stapel einer Gruppe: wie viele pro Stapel, wie viele Stapel, wie viele davon nebeneinander, Höhe des höchsten */
 function stackOf(g, limit) {
   const per = Math.max(1, Math.floor(Math.min(g.cat.foldMax, limit) / g.cat.foldH + EPS));
   const stacks = Math.ceil(g.n / per);
-  return { per, stacks, height: Math.min(g.n, per) * g.cat.foldH, width: stacks * g.cat.foldW };
+  const cols = Math.ceil(stacks / g.cat.foldRows);
+  return { per, stacks, cols, height: Math.min(g.n, per) * g.cat.foldH, width: cols * g.cat.foldW };
 }
 /* Füllstand und Warnungen. level: warn = passt nicht, hint = nur Hinweis. */
 function zoneInfo(L, z) {
@@ -757,6 +770,17 @@ function applyMove(L, list, zone, qty) {
     if (zone) m[zone] = (m[zone] || 0) + n;
   }
 }
+/* Teile ganz löschen. Bei Teilen ohne Foto sinkt die Anzahl der Kategorie. */
+async function deleteTokens(keys) {
+  const list = toks(keys), n = list.reduce((a, t) => a + t.n, 0); if (!n) return;
+  if (!await ask({ title: `${plural(n, 'Teil', 'Teile')} löschen?`, text: `${n === 1 ? `„${list[0].item ? itemName(list[0].item) : list[0].cat.name}“ verschwindet` : 'Sie verschwinden'} aus allen Layouts.`, ok: 'Löschen', danger: true })) return;
+  const ids = new Set(list.filter((t) => t.item).map((t) => t.item.id));
+  sel.clear(); zsel.clear();
+  if (commit(() => {
+    S.items = S.items.filter((i) => !ids.has(i.id));
+    for (const t of list) if (!t.item) { if (t.from) applyMove(cur(), [t], null); catOf(t.cat.id).rest -= t.n; }
+  })) toast(`${plural(n, 'Teil', 'Teile')} gelöscht`, true);
+}
 function moveTokens(keys, zone, qty) {
   const list = toks(keys), n = list.reduce((a, t) => a + (t.item ? 1 : Math.min(qty ?? t.n, t.n)), 0);
   if (!n) return;
@@ -789,6 +813,7 @@ function costOf(L) {
     c += i.warns.reduce((a, x) => a + (x.level === 'warn' ? 1000 : x.code === 'touch' ? 200 : 0), 0);
     for (const g of i.groups) {
       if (i.z.kind !== 'comp') { if (seen[g.cat.id]) c += 20; seen[g.cat.id] = true; }
+      if (g.cat.pref === 'top') { if (!i.z.top) c += 200 * g.n; continue; }
       if (i.z.kind === 'rail') continue;
       const rare = g.cat.use === 'rare' ? g.n : g.items.filter((x) => x.rare).length, far = isHigh(i.z) ? 0 : 50;
       c += rare * far + (g.n - rare) * w[g.cat.use] * offPrime(i.z);
@@ -802,7 +827,25 @@ function planAuto(all, spare) {
   const L = cur(), copy = (l) => JSON.parse(JSON.stringify(l)), added = [], unused = [];
   const start = copy(L);
   let best = copy(start), res = autoAssign(all, best), cost = costOf(best);
-  for (const p of spare ? PARTS.filter((x) => x.type === 'shelf' && L.pos[x.id] == null) : []) {
+  /* Mützen und Kappen gehören über die Stange. Fehlt dort ein Boden, kommt ein ausgebauter
+     ganz nach oben und die Stange rückt so wenig wie möglich tiefer. */
+  const bad = (l) => infosOf(l).filter((i) => i.bad).length;
+  if (spare && S.categories.some((c) => c.pref === 'top' && photosOf(c.id) + c.rest) && !zonesOf(start).some((z) => z.top)) {
+    let hit = null;
+    for (const p of PARTS.filter((x) => x.type === 'shelf' && L.pos[x.id] == null)) {
+      const rail = PARTS.find((x) => x.type === 'rail' && x.cab === p.cab && L.pos[x.id] != null), hole = S.settings.cab.hole; if (!rail) continue;
+      for (let k = Math.floor(S.settings.cab.innerH / hole); k > 0; k--) {
+        const y = r2(k * hole), clear = S.settings.cab.innerH - y - S.settings.size.shelfT; if (clear < 15) continue; if (clear > 30) break;
+        const t = copy(start); t.pos[rail.id] = null; if (!isFree(t, p.id, y)) continue; t.pos[p.id] = y;
+        let q = k; while (q > 0 && !isFree(t, rail.id, r2(q * hole))) q--;
+        if (!isFree(t, rail.id, r2(q * hole))) continue; t.pos[rail.id] = r2(q * hole);
+        const pos = { ...t.pos }, r = autoAssign(all, t), c = costOf(t);
+        if (!hit || c < hit.c - EPS) hit = { t, r, c, pos, text: [`${p.name} bei ${f1(y)} cm als oberstes Fach`, `${rail.name} auf ${f1(pos[rail.id])} cm`] };
+      }
+    }
+    if (hit && bad(hit.t) <= bad(best)) { best = hit.t; res = hit.r; cost = hit.c; start.pos = hit.pos; added.push(...hit.text); }
+  }
+  for (const p of spare ? PARTS.filter((x) => x.type === 'shelf' && start.pos[x.id] == null) : []) {
     let hit = null;
     for (let k = 0; k * S.settings.cab.hole <= S.settings.cab.innerH; k++) {
       const y = r2(k * S.settings.cab.hole); if (!isFree(start, p.id, y)) continue;
@@ -869,6 +912,8 @@ function autoAssign(all, L) {
   });
   /* Selten genutztes Hängendes gleich danach, damit die Stangen fertig sind, bevor die Böden darunter gefüllt werden. */
   groups.filter((g) => g.rare && g.cat.pref === 'hang').forEach((g) => put(g, [...rails.filter(high), ...rails.filter((z) => !high(z))]));
+  /* Was nach oben gehört, darf auch über die Greifhöhe. */
+  groups.filter((g) => g.cat.pref === 'top').forEach((g) => { put(g, Z.filter((z) => z.top)); put(g, [...Z.filter((z) => z.kind === 'shelf' && !z.top && high(z)), ...[...shelves].sort(far), ...drawers]); });
   /* 2. Kleinteile in Fächer und Schubladen */
   const plain = daily.filter((g) => g.cat.group !== 'sport');
   plain.filter((g) => g.cat.pref === 'tray').forEach((g) => { put(g, [...comps.filter((z) => !contentOf(L, z.id).length), ...comps]); put(g, drawers); });
@@ -894,7 +939,7 @@ function autoAssign(all, L) {
     sport.forEach((g) => put(g, [...shelves, ...drawers, ...floors].sort(far)));
   }
   /* 5. Selten Genutztes: über die Greifhöhe, sonst weit weg von der besten Höhe */
-  groups.filter((g) => g.rare && g.cat.pref !== 'hang').forEach((g) => {
+  groups.filter((g) => g.rare && g.cat.pref !== 'hang' && g.cat.pref !== 'top').forEach((g) => {
     const flat = Z.filter((z) => z.kind === 'shelf' || z.kind === 'floor' || z.kind === 'drawer');
     const late = (z) => (g.cat.pref === 'fold' && z.kind === 'drawer' ? 1 : 0); /* Gefaltetes erst auf Böden */
     put(g, [...flat.filter(high), ...flat.filter((z) => !high(z)).sort((a, c) => late(a) - late(c) || far(a, c)), ...(g.cat.pref === 'tray' ? comps : [])]);
@@ -920,25 +965,95 @@ function tag(x, cy, t, warn, size = 11) {
   return { w, svg: rect(x, cy - h / 2, w, h, 'c-tag' + (warn ? ' warn' : ''), 'rx="3"') + text(x + 4, cy + size * 0.36, t, size, warn ? 't-w' : 't', 'font-weight="600"') };
 }
 
+/* ── Räumliche Tiefe ──
+   Zentralperspektive: Die Vorderkante liegt in der Bildebene und bleibt
+   maßstabsgetreu, deshalb stimmen Maße, Füllstand und Trefferflächen. Alles
+   dahinter läuft auf das Auge zu (150 cm hoch, 3,2 m vor dem Schrank). */
+const EYE = 150, DIST = 320, CLOTH_D = 42;
+let clipNo = 0;
+/* Punkt (x, y in px der Vorderebene, z = Tiefe in cm) ins Bild */
+const proj = (v, x, y, z) => { const k = DIST / (DIST + z); return [N(v.x + (x - v.x) * k), N(v.y + (y - v.y) * k)]; };
+const poly = (pts, cls) => `<polygon points="${pts.map((p) => p.join(',')).join(' ')}" class="${cls}"/>`;
+/* Waagerechte Fläche in Höhe y von x1 bis x2, Tiefe z1 bis z2 */
+const plane = (v, x1, x2, y, z1, z2, cls) => poly([proj(v, x1, y, z1), proj(v, x2, y, z1), proj(v, x2, y, z2), proj(v, x1, y, z2)], cls);
+/* Sichtbare Seite und Oberseite eines Quaders, dessen Vorderseite später gezeichnet wird */
+function boxBack(v, x1, x2, top, bottom, d, cls) {
+  let s = '';
+  const face = (pts, sh) => { s += poly(pts, cls) + poly(pts, sh); };
+  const x = x2 < v.x ? x2 : x1 > v.x ? x1 : null;
+  if (x !== null) face([[N(x), N(top)], proj(v, x, top, d), proj(v, x, bottom, d), [N(x), N(bottom)]], 'sh-side');
+  if (top > v.y) face([[N(x1), N(top)], [N(x2), N(top)], proj(v, x2, top, d), proj(v, x1, top, d)], 'sh-top');
+  return s;
+}
+/* Von außen zum Fluchtpunkt hin zeichnen, damit Näheres das Entferntere verdeckt */
+const outerFirst = (v, list) => [...list].sort((a, b) => Math.abs((b[0] + b[1]) / 2 - v.x) - Math.abs((a[0] + a[1]) / 2 - v.x));
+function drawRoom(L, cab, g, Y, s, v, infos, o) {
+  const set = S.settings, dp = set.cab.depth, top = g.top, bot = g.bot, hole = set.cab.hole * s;
+  const wall = (x) => poly([[N(x), N(top)], proj(v, x, top, dp), proj(v, x, bot, dp), [N(x), N(bot)]], 'c-side');
+  const [bx1, by1] = proj(v, g.l, top, dp), [bx2, by2] = proj(v, g.r, bot, dp);
+  let out = rect(bx1, by1, bx2 - bx1, by2 - by1, 'c-in') + wall(g.l) + wall(g.r) + plane(v, g.l, g.r, top, 0, dp, 'c-ceil') + plane(v, g.l, g.r, bot, 0, dp, 'c-floor') + rect(bx1, by1, bx2 - bx1, by2 - by1, 'c-edge');
+  if (o.detail) for (const x of [g.l, g.r]) for (const z of [6, 50]) { /* zwei Lochreihen je Wand */
+    const a = proj(v, x, bot, z), b = proj(v, x, top, z), k = DIST / (DIST + z);
+    out += line(a[0], a[1], b[0], b[1], 'c-hole', `stroke-dasharray="1.2 ${N(hole * k - 1.2)}" stroke-dashoffset="0.6"`);
+  }
+  const goods = (z) => {
+    const i = infos.find((q) => q.z.id === z); if (!i || !i.groups.length) return '';
+    const m = outerFirst(v, stackCols(i, g, Y, s)).map(([x1, x2, t, cls]) => boxBack(v, x1 + 1, x2 - 1, t, Y(i.z.surface), CLOTH_D, cls)).join('');
+    return o.parts ? `<g class="dimmed">${m}</g>` : m;
+  };
+  out += goods('floor' + cab);
+  /* Was am weitesten von der Augenhöhe weg ist, zuerst */
+  const eye = EYE - base(), ps = PARTS.filter((p) => p.cab === cab && p.type !== 'rail' && L.pos[p.id] != null).sort((a, b) => Math.abs(L.pos[b.id] - eye) - Math.abs(L.pos[a.id] - eye));
+  for (const p of ps) {
+    const y = L.pos[p.id], yt = Y(y + partH(p));
+    if (y > eye) { out += goods(p.id) + plane(v, g.l, g.r, Y(y), 0, dp, p.type === 'shelf' ? 'c-bund' : 'c-side'); continue; }
+    if (p.type === 'shelf') out += plane(v, g.l, g.r, yt, 0, dp, 'c-btop') + goods(p.id);
+    else if (p.type === 'drawer') out += plane(v, g.l, g.r, yt, 0, dp, 'c-trayin');
+    else { /* Gürtelschublade: offene Fächer, von vorn nach hinten gefüllt */
+      const list = infos.filter((i) => i.z.part === p.id), w = (g.r - g.l) / Math.max(1, list.length);
+      list.forEach((i, n) => {
+        const x = g.l + n * w; out += plane(v, x, x + w, yt, 0, dp, 'c-trayin'); let z = 3;
+        if (!o.parts) for (const gr of i.groups) { const d = (dp - 6) * gr.size / Math.max(i.cap, i.used); out += plane(v, x + w * 0.1, x + w * 0.9, yt, z, z + d, 'g-' + gr.cat.group); z += d; }
+      });
+    }
+  }
+  /* Seiten der hängenden Teile */
+  let side = '';
+  for (const i of infos) if (i.z.kind === 'rail') {
+    const k = Math.min(1, i.z.cap / (i.used || 1)) * s, ry = Y(i.z.y); let x = g.l; const cols = [];
+    for (const gr of i.groups) { const w = gr.n * gr.cat.hangW * k, len = Math.min(gr.cat.hangL, i.z.free) * s; cols.push([x, x + w, ry + Math.min(5 * s, len / 3), ry + len, 'g-' + gr.cat.group]); x += w; }
+    side += outerFirst(v, cols).map((c) => boxBack(v, c[0], c[1], c[2], c[3], 46, c[4])).join('');
+  }
+  return out + (o.parts ? `<g class="dimmed">${side}</g>` : side);
+}
+/* Umrisse der vorderen Stapel: [links, rechts, oben, Farbklasse] */
+function stackCols(i, g, Y, s) {
+  const k = Math.min(1, i.z.cap / (i.used || 1)), y0 = Y(i.z.surface), out = []; let x = g.l;
+  for (const gr of i.groups) {
+    const w = gr.cat.foldW * k * s, lh = gr.cat.foldH * s; let left = gr.n;
+    for (let c = 0; c < gr.st.cols; c++, x += w) { const n = Math.min(gr.st.per, left, Math.max(1, Math.floor(i.z.clear / gr.cat.foldH + EPS))); left -= gr.st.per; out.push([x, x + w, y0 - Math.min(n * lh, i.z.clear * s), 'g-' + gr.cat.group]); }
+  }
+  return out;
+}
+
 /* o: { cabs, s (px je cm), detail, dims, reach, parts (Modus Einbauteile) } */
 function drawWardrobe(L, o) {
   const set = S.settings, c = set.cab, s = o.s, b = base();
   const gl = o.dims ? 22 : 0, gt = o.detail ? 20 : 2, gb = o.dims ? 22 : 2;
   const infos = zonesOf(L).map((z) => zoneInfo(L, z));
   const H = c.outerH * s, geo = { s, cabs: [], gt };
+  const shown = [...set.order].filter((k) => o.cabs.includes(k)), clip = `clip${++clipNo}-`;
+  const v = { x: gl + 1 + shown.reduce((a, k) => a + c[k].outerW, 0) * s / 2, y: gt + (c.outerH - EYE) * s };
   let x = gl + 1, out = '';
-  for (const cab of [...set.order].filter((k) => o.cabs.includes(k))) {
+  for (const cab of shown) {
     const W = c[cab].outerW * s, wall = wallCm(cab) * s, topT = wallCm('A') * s;
     const g = { id: cab, x, w: W, l: x + wall, r: x + W - wall, top: gt + topT, bot: gt + topT + c.innerH * s };
     geo.cabs.push(g);
     const Y = (y) => g.top + (c.innerH - y) * s, iw = g.r - g.l;
     if (o.detail) out += text(x + W / 2, 14, `Korpus ${cab}, ${f1(c[cab].outerW)} cm`, 12, 't-m', 'text-anchor="middle"');
-    out += rect(x, gt, W, H, 'c-body') + rect(g.l, g.top, iw, c.innerH * s, 'c-in');
-    if (o.detail) { /* Lochraster als gepunktete Linie an beiden Wänden */
-      const d = `stroke-dasharray="1.2 ${N(c.hole * s - 1.2)}" stroke-dashoffset="0.6"`;
-      out += line(g.l + 3, g.bot, g.l + 3, g.top, 'c-hole', d) + line(g.r - 3, g.bot, g.r - 3, g.top, 'c-hole', d);
-    }
+    out += rect(x, gt, W, H, 'c-body');
     const mine = infos.filter((i) => i.z.cab === cab);
+    out += `<clipPath id="${clip}${cab}">${rect(g.l, g.top, iw, c.innerH * s, '')}</clipPath><g clip-path="url(#${clip}${cab})">${drawRoom(L, cab, g, Y, s, v, mine, o)}</g>`;
     let stuff = '', tags = '';
     for (const i of mine) if (i.z.kind === 'rail') { const r = drawHang(i, g, Y, s, o); stuff += r.a; tags += r.b; }
     for (const i of mine) if (i.z.kind === 'shelf' || i.z.kind === 'floor') { const r = drawStacks(i, g, Y, s, o); stuff += r.a; tags += r.b; }
@@ -1013,7 +1128,8 @@ function drawStacks(i, g, Y, s, o) {
   for (const gr of i.groups) {
     const w = gr.cat.foldW * k * s, lh = gr.cat.foldH * s, x0 = x;
     let left = gr.n, idx = 0, m = '', high = 0;
-    for (let st = 0; st < gr.st.stacks; st++, x += w) {
+    /* Gezeichnet wird nur die vordere Reihe, die Zahl im Schild zählt alle. */
+    for (let st = 0; st < gr.st.cols; st++, x += w) {
       const n = Math.min(gr.st.per, left); left -= n;
       for (let j = 0; j < n; j++, idx++) {
         const top = (j + 1) * lh; if (top > clear + 0.5) continue;
@@ -1192,7 +1308,7 @@ function renderPanel() {
     <div class="panel-body">
       <div class="filters"><select data-change="cat" aria-label="Kategorie filtern"><option value="">Alle Kategorien</option>${S.categories.map((c) => `<option value="${esc(c.id)}" ${c.id === u.cat ? 'selected' : ''}>${esc(c.name)} (${f0(photosOf(c.id) + c.rest)})</option>`).join('')}</select>
       ${seg('status', [['open', 'Offen'], ['done', 'Zugeordnet'], ['all', 'Alle']], u.status, 'Status filtern')}</div>
-      ${list.length ? `<div class="row" style="margin-bottom:8px">${toggle('selecting', 'Auswählen', selecting)}${selecting || sel.size ? `${btn('selAll', 'Alle')}${btn('assign', `Zuordnen (${sel.size})`, 'primary', sel.size ? '' : 'disabled')}` : '<span class="muted small grow">Gedrückt halten und ziehen</span>'}</div>
+      ${list.length ? `<div class="row acts" style="margin-bottom:8px">${selecting || sel.size ? btn('selecting', 'Fertig') : btn('selecting', 'Auswählen')}${selecting || sel.size ? `${btn('selAll', 'Alle')}${btn('assign', `Zuordnen (${sel.size})`, 'primary', sel.size ? '' : 'disabled')}${btn('selDel', 'Löschen', 'danger', sel.size ? '' : 'disabled')}` : `<span class="muted small grow">${wide() ? 'Ziehen zum Zuordnen, anklicken zum Bearbeiten' : 'Halten und ziehen, antippen zum Bearbeiten'}</span>`}</div>
       <div class="tiles">${list.map((t) => tile(t, 'tile', names)).join('')}</div>`
     : `<p class="muted" style="padding:6px 0 10px">${none ? 'Noch keine Kleidung. Füge Fotos hinzu oder trage unter „Anzahl“ ein, was du nicht einzeln fotografierst.' : u.status === 'open' ? 'Hier ist nichts mehr offen.' : 'Nichts gefunden.'}</p>`}
     </div>`;
@@ -1328,7 +1444,7 @@ function ask({ title, text: t, ok, danger, cancel = 'Abbrechen' }) {
 function toast(msg, canUndo) {
   const t = $('#toast');
   t.innerHTML = `<span class="grow">${esc(msg)}</span>${canUndo ? '<button type="button" data-act="undo">Rückgängig</button>' : ''}`;
-  t.classList.remove('hidden'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), canUndo ? 5000 : 4000);
+  t.classList.remove('hidden'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), Math.max(canUndo ? 5000 : 4000, msg.length * 70));
 }
 
 /* ═══ 11. Formulare ════════════════════════════════════════════════ */
@@ -1434,7 +1550,7 @@ function openZone(zid) {
     },
     foot: () => {
       const i = info(); if (!i || !i.groups.length) return '';
-      return `${btn('zback', zsel.size ? `${f0(zsel.size)} zurück in die Seitenleiste` : 'Alles zurück in die Seitenleiste', '', `data-v="${esc(zid)}"`)}${btn('zmove', zsel.size ? 'Verschieben' : 'Alles verschieben', '', `data-v="${esc(zid)}"`)}${zsel.size === 1 ? btn('zedit', 'Bearbeiten') : ''}`;
+      return `${btn('zback', zsel.size ? `${f0(zsel.size)} zurück in die Seitenleiste` : 'Alles zurück in die Seitenleiste', '', `data-v="${esc(zid)}"`)}${btn('zmove', zsel.size ? 'Verschieben' : 'Alles verschieben', '', `data-v="${esc(zid)}"`)}${zsel.size === 1 ? btn('zedit', 'Bearbeiten') : ''}${zsel.size ? btn('zdel', 'Löschen', 'danger') : ''}`;
     },
   });
 }
@@ -1504,7 +1620,7 @@ function openCat(id) {
       <div class="field"><span class="lbl">Wie oft genutzt</span>${seg('cSet', Object.entries(USES).map(([k, t]) => ['use:' + k, t]), 'use:' + f.use, 'Nutzung', 'full')}</div>
       <div class="field row"><span class="grow"><span class="lbl">Anzahl ohne Foto</span><span class="small muted">${f0(n)} mit Foto, ${f0(n + f.rest)} gesamt</span></span>${stepper('cRest', f.rest, 'data-kind="catform"')}</div>
       <div class="grp"><div class="row"><h3 class="grow">Hängend</h3>${est}</div>${fld('hangW', 'Breite pro Teil', 'cm')}${fld('hangL', 'Länge ab Stange', 'cm')}</div>
-      <div class="grp"><div class="row"><h3 class="grow">Gefaltet</h3>${est}</div>${fld('foldW', 'Stapelbreite', 'cm')}${fld('foldH', 'Höhe pro Teil', 'cm')}${fld('foldMax', 'Maximale Stapelhöhe', 'cm')}</div>
+      <div class="grp"><div class="row"><h3 class="grow">Gefaltet</h3>${est}</div>${fld('foldW', 'Stapelbreite', 'cm')}${fld('foldH', 'Höhe pro Teil', 'cm')}${fld('foldMax', 'Maximale Stapelhöhe', 'cm')}${fld('foldRows', 'Reihen hintereinander', '')}</div>
       <div class="grp"><div class="row"><h3 class="grow">Schublade und Fach</h3>${est}</div>${fld('units', 'Volumen pro Teil', 'Einh.')}</div>`,
     foot: () => (id ? btn('catDel', 'Löschen', 'danger') : '') + btn('catSave', 'Speichern', 'primary'),
     gone: () => { form = null; },
@@ -1518,7 +1634,7 @@ function saveCat() {
     const v = num(f[k]); if (v === null) { toast('Bitte nur Zahlen in die Maßfelder eintragen.'); return; }
     o[k] = lim(v, CAT_LIMITS[k], old[k]);
   }
-  o.est = old.est && ['hangW', 'hangL', 'foldW', 'foldH', 'foldMax', 'units'].every((k) => o[k] === old[k]);
+  o.est = old.est && ['hangW', 'hangL', 'foldW', 'foldH', 'foldMax', 'foldRows', 'units'].every((k) => o[k] === old[k]);
   closeSheet();
   commit(() => { if (f.catId) Object.assign(catOf(f.catId), o); else S.categories.push({ ...old, ...o, id: uid() }); });
 }
@@ -1581,7 +1697,7 @@ function openAuto() {
   const off = PARTS.filter((p) => p.type === 'shelf' && cur().pos[p.id] == null).map((p) => p.name), n = openCount(cur()), all = S.items.length + S.categories.reduce((a, c) => a + c.rest, 0);
   openSheet({
     title: 'Auto-Vorschlag',
-    body: () => (all ? `<p class="field">Verteilt Kleidung auf die Einbauteile. Was eingebaut ist, bleibt an seiner Stelle. Oft Genutztes kommt auf Hüft- bis Brusthöhe, Sport zusammen in einen Bereich, Kleinteile in Schubladen. Über ${f0(S.settings.reach)} cm landet nur selten Genutztes.</p><p class="muted small">Wie oft etwas genutzt wird, stellst du pro Kategorie oder Teil ein. Danach kannst du alles frei ändern.</p>${off.length ? sw('spare', `Ausgebaute Böden mit einplanen (${esc(off.join(', '))}). Sie werden nur eingebaut, wenn der Platz dadurch besser genutzt wird.`, S.ui.spare) : ''}` : '<p>Es gibt noch keine Kleidung zum Verteilen. Füge zuerst Fotos oder eine Anzahl hinzu.</p>'),
+    body: () => (all ? `<p class="field">Verteilt Kleidung auf die Einbauteile. Was eingebaut ist, bleibt an seiner Stelle. Nur für ein Fach mit Mützen und Kappen darf eine Stange etwas tiefer rücken. Oft Genutztes kommt auf Hüft- bis Brusthöhe, Sport zusammen in einen Bereich, Kleinteile in Schubladen. Über ${f0(S.settings.reach)} cm landet nur selten Genutztes und was nach oben gehört.</p><p class="muted small">Wie oft etwas genutzt wird, stellst du pro Kategorie oder Teil ein. Danach kannst du alles frei ändern.</p>${off.length ? sw('spare', `Ausgebaute Böden mit einplanen (${esc(off.join(', '))}). Sie werden nur eingebaut, wenn der Platz dadurch besser genutzt wird.`, S.ui.spare) : ''}` : '<p>Es gibt noch keine Kleidung zum Verteilen. Füge zuerst Fotos oder eine Anzahl hinzu.</p>'),
     foot: () => (all ? btn('autoRun', `Nur Offenes verteilen (${f0(n)})`, '', n ? 'data-v=""' : 'disabled') + btn('autoRun', 'Alles neu verteilen', 'primary', 'data-v="1"') : ''),
   });
 }
@@ -1671,7 +1787,7 @@ const ACT = {
   theme: (e) => { S.ui.theme = e.dataset.v; applyTheme(); setUi({}); },
   order: (e) => commit(() => { S.settings.order = e.dataset.v; }),
   panel: () => { if (!wide()) setUi({ panel: !S.ui.panel }); },
-  selecting: () => { selecting = !selecting; if (!selecting) sel.clear(); renderPanel(); },
+  selecting: () => { selecting = !(selecting || sel.size); if (!selecting) sel.clear(); renderPanel(); }, selDel: () => deleteTokens([...sel]),
   selAll: () => { const k = panelTokens().map((t) => t.key), all = k.every((x) => sel.has(x)); k.forEach((x) => (all ? sel.delete(x) : sel.add(x))); renderPanel(); },
   tile: (e, ev) => {
     const k = e.dataset.tok;
@@ -1682,7 +1798,7 @@ const ACT = {
   zone: (e) => openZone(e.dataset.v),
   zpick: (e) => { const k = e.dataset.tok; if (!zsel.delete(k)) zsel.add(k); refreshSheet(); },
   zback: (e) => { const k = zoneKeys(e.dataset.v); zsel.clear(); moveTokens(k, null); },
-  zmove: (e) => openPicker(zoneKeys(e.dataset.v)), zedit: () => openItem([...zsel][0].slice(2)),
+  zmove: (e) => openPicker(zoneKeys(e.dataset.v)), zdel: () => deleteTokens([...zsel]), zedit: () => openItem([...zsel][0].slice(2)),
   fit: () => { const id = sheet.zid; commit(() => { const f = cur().fit; if (f[id]) delete f[id]; else f[id] = true; }); },
   qtyAll: () => { sheet.q.n = sheet.q.max; refreshSheet(); },
   qtyOk: () => { const { q, t, zone } = sheet; closeSheet(); moveTokens([t.key], zone, q.n); },
@@ -1690,7 +1806,7 @@ const ACT = {
   add: openAdd, rests: openRests, auto: openAuto,
   autoRun: (e) => {
     const all = !!e.dataset.v; let r; closeSheet(); commit(() => { r = planAuto(all, S.ui.spare); });
-    const plus = r.added.length ? ` Eingebaut: ${r.added.join(', ')}.` : r.unused.length ? ` ${r.unused.join(', ')} ${r.unused.length === 1 ? 'bringt' : 'bringen'} hier keinen Vorteil.` : '';
+    const plus = r.added.length ? ` Geändert: ${r.added.join(', ')}.` : r.unused.length ? ` ${r.unused.join(', ')} ${r.unused.length === 1 ? 'bringt' : 'bringen'} hier keinen Vorteil.` : '';
     toast((r.open ? `${plural(r.open, 'Teil passt', 'Teile passen')} nirgends ohne Warnung und ${r.open === 1 ? 'bleibt' : 'bleiben'} offen.` : r.noHigh ? `Verteilt. Über ${f0(S.settings.reach)} cm gibt es keinen Boden für selten Genutztes.` : 'Alles verteilt.') + plus, true);
   },
   cam: () => { form.src = 'cam'; $('#camIn').click(); }, gal: () => { form.src = 'gal'; $('#galIn').click(); },
@@ -1816,6 +1932,9 @@ function zoneAt(px, py) {
     return y - on.surface < Math.max(Math.min(on.clear * 0.3, 35), high) ? on : rail;
   }
   if (on || rail) return on || rail;
+  /* Über Schublade und Gürtelschublade sieht man hinein: dieser Raum gehört zu ihnen. */
+  const below = zs.filter((z) => (z.kind === 'drawer' || z.kind === 'comp') && z.y <= y).sort((a, b) => b.y - a.y)[0];
+  if (below) { const n = S.settings.size.compartments; return below.kind === 'drawer' ? below : zs.find((z) => z.part === below.part && z.idx === clamp(Math.floor((p.x - p.g.l) / (p.g.r - p.g.l) * n), 0, n - 1)); }
   return zs.filter((z) => z.kind !== 'floor' || usable(zoneInfo(L, z))).sort((a, b) => Math.abs(a.y - y) - Math.abs(b.y - y))[0] || null;
 }
 function zoneRect(z) {
